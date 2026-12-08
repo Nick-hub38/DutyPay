@@ -980,7 +980,7 @@
     };
 
     function CommissionTrackerApp() {
-      const DEFAULT_CREW_ID = '100001';
+      const DEFAULT_CREW_ID = '000001';
       const CREW_ID_STORAGE_KEY = 'scifi_commissions_active_crew_id_v1';
 
       const normalizeSixDigitCrewId = (rawValue) => {
@@ -1116,6 +1116,73 @@
       const [commissionRailKey, setCommissionRailKey] = useState(0);
 
       const [activeMobilePage, setActiveMobilePage] = useState(0);
+      const PROFILE_STORAGE_KEY = 'scifi_commissions_crew_profile_v1';
+
+      const [profileData, setProfileData] = useState(() => {
+        try {
+          const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
+          if (savedProfile) {
+            const parsed = JSON.parse(savedProfile);
+            if (parsed && typeof parsed === 'object') {
+              return {
+                firstName: String(parsed.firstName || ''),
+                lastName: String(parsed.lastName || ''),
+                baseCode: String(parsed.baseCode || '').toUpperCase().slice(0, 3),
+                email: String(parsed.email || '')
+              };
+            }
+          }
+        } catch (err) {
+          console.error('Profile load error:', err);
+        }
+        return {
+          firstName: '',
+          lastName: '',
+          baseCode: '',
+          email: ''
+        };
+      });
+
+      const [profileCrewDraft, setProfileCrewDraft] = useState(() => crewId);
+      const [profileSavedNotice, setProfileSavedNotice] = useState('');
+
+      useEffect(() => {
+        setProfileCrewDraft(crewId);
+      }, [crewId]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profileData));
+        } catch (err) {
+          console.error('Profile save error:', err);
+        }
+      }, [profileData]);
+
+      const handleSaveProfile = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+
+        const normalizedCrew = normalizeSixDigitCrewId(profileCrewDraft || crewId);
+        const trimmedFirst = profileData.firstName.trim();
+
+        if (!/^\d{6}$/.test(normalizedCrew) || !trimmedFirst) {
+          setProfileSavedNotice('Crew ID and First Name are mandatory');
+          return;
+        }
+
+        const cleanedProfile = {
+          firstName: trimmedFirst,
+          lastName: profileData.lastName.trim(),
+          baseCode: profileData.baseCode.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3),
+          email: profileData.email.trim()
+        };
+
+        setProfileData(cleanedProfile);
+        setProfileCrewDraft(normalizedCrew);
+        setCrewId(normalizedCrew);
+        setDraftCrewId(normalizedCrew);
+        setProfileSavedNotice('Profile saved');
+        setTimeout(() => setProfileSavedNotice(''), 2500);
+      };
       const touchStartRef = useRef({ x: 0, y: 0, ignored: false });
 
       const initialDateInfo = useMemo(() => computeInitialDateParts(commissions), []);
@@ -1445,6 +1512,14 @@
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
+      };
+
+      const handleSendFeedback = () => {
+        const subject = encodeURIComponent(`DutyPay Feedback — Crew ${crewId}`);
+        const body = encodeURIComponent(
+          `Crew ID: ${crewId}\nMonth/Year: ${formatMonth(selectedMonth)} ${selectedYear}\n\nFeedback:\n`
+        );
+        window.location.href = `mailto:6zdmvntc5b@privaterelay.appleid.com?subject=${subject}&body=${body}`;
       };
 
       const resetFormInputs = () => {
@@ -1828,9 +1903,7 @@
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 lg:gap-4 items-start">
               <form
                 onSubmit={handleSaveRecord}
-                className={`lg:col-span-4 flex flex-col gap-2 transition-opacity duration-200 ${
-                  activeMobilePage === 0 ? 'flex' : 'hidden lg:flex'
-                }`}
+                className={`lg:col-span-4 flex flex-col gap-2 transition-opacity duration-200 ${activeMobilePage === 0 ? 'flex' : activeMobilePage === 2 ? 'hidden' : 'hidden lg:flex'}`}
               >
                 {(editingId || catchUpGapDays > 0) && (
                   <div className="flex flex-col gap-1.5">
@@ -2347,9 +2420,7 @@
               </form>
 
               <div
-                className={`lg:col-span-8 flex flex-col gap-3 transition-opacity duration-200 ${
-                  activeMobilePage === 1 ? 'flex' : 'hidden lg:flex'
-                }`}
+                className={`lg:col-span-8 flex flex-col gap-3 transition-opacity duration-200 ${activeMobilePage === 1 ? 'flex' : activeMobilePage === 2 ? 'hidden' : 'hidden lg:flex'}`}
               >
                 <div className="flex items-center justify-between gap-2 mt-0.5 lg:mt-2 px-0.5 flex-wrap">
                   <div className="inline-flex items-center gap-2 bg-[#0F172A] border border-[#00E5FF]/20 rounded-lg px-2.5 py-1.5">
@@ -2664,7 +2735,211 @@
                   </div>
                 </div>
               </div>
+
+              {activeMobilePage === 2 && (
+                <div className="lg:col-span-12 flex flex-col gap-3">
+                  <div className="panel-bg rounded-xl p-4 relative overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#00E5FF] shadow-[0_0_10px_#00E5FF] pointer-events-none"
+                    />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-mono uppercase tracking-widest text-[#00E5FF] font-semibold">
+                        3 • Crew Profile
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveMobilePage(0)}
+                        className="px-2.5 py-1 rounded-lg bg-[#030712]/70 border border-[#00E5FF]/35 text-[10px] font-mono uppercase tracking-wider text-[#00E5FF] hover:border-[#00E5FF]"
+                      >
+                        Back to Entry
+                      </button>
+                    </div>
+
+                                        <form onSubmit={handleSaveProfile} className="flex flex-col gap-3 text-xs font-mono">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 flex flex-col gap-1">
+                          <label
+                            htmlFor="profile-crew-id"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
+                          >
+                            Crew ID <span className="text-[#FF6A00]">*</span>
+                          </label>
+                          <input
+                            id="profile-crew-id"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            required
+                            value={profileCrewDraft}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                              setProfileCrewDraft(digits);
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            placeholder="000001"
+                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm font-bold font-numbers text-[#00E5FF] outline-none input-clean"
+                          />
+                        </div>
+
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 flex flex-col gap-1">
+                          <label
+                            htmlFor="profile-first-name"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
+                          >
+                            First Name <span className="text-[#FF6A00]">*</span>
+                          </label>
+                          <input
+                            id="profile-first-name"
+                            type="text"
+                            required
+                            value={profileData.firstName}
+                            onChange={(e) => {
+                              setProfileData((prev) => ({ ...prev, firstName: e.target.value }));
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            placeholder="Or your nickname in the base =)"
+                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                          />
+                        </div>
+
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
+                          <label
+                            htmlFor="profile-last-name"
+                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                          >
+                            Last Name <span className="text-gray-400">(Optional)</span>
+                          </label>
+                          <input
+                            id="profile-last-name"
+                            type="text"
+                            value={profileData.lastName}
+                            onChange={(e) => {
+                              setProfileData((prev) => ({ ...prev, lastName: e.target.value }));
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            placeholder="Optional"
+                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                          />
+                        </div>
+
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
+                          <label
+                            htmlFor="profile-base-code"
+                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                          >
+                            Base - 3 Letter Code <span className="text-gray-400">(Optional)</span>
+                          </label>
+                          <input
+                            id="profile-base-code"
+                            type="text"
+                            maxLength={3}
+                            value={profileData.baseCode}
+                            onChange={(e) => {
+                              const letters = e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 3);
+                              setProfileData((prev) => ({ ...prev, baseCode: letters }));
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            placeholder="Your Base"
+                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm font-normal tracking-widest text-[#00FF87] outline-none"
+                          />
+                        </div>
+
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1 sm:col-span-2">
+                          <label
+                            htmlFor="profile-email"
+                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                          >
+                            Email <span className="text-gray-400">(Optional)</span>
+                          </label>
+                          <input
+                            id="profile-email"
+                            type="email"
+                            value={profileData.email}
+                            onChange={(e) => {
+                              setProfileData((prev) => ({ ...prev, email: e.target.value }));
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            placeholder="crew@example.com"
+                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
+                        <span
+                          className={`text-[10px] uppercase tracking-wider ${
+                            profileSavedNotice === 'Profile saved'
+                              ? 'text-[#00FF87] font-bold'
+                              : profileSavedNotice
+                              ? 'text-[#FF6A00] font-bold'
+                              : 'text-[#00E5FF]/55'
+                          }`}
+                        >
+                          {profileSavedNotice || '* Crew ID and First Name are mandatory'}
+                        </span>
+
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-lg bg-[#00FF87]/20 hover:bg-[#00FF87]/30 border border-[#00FF87] text-[#00FF87] text-[10px] font-bold uppercase tracking-widest transition-all active:scale-95"
+                        >
+                          Save Profile
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {activeMobilePage !== 2 && (
+              <nav
+                aria-label="Bottom quick navigation"
+                className="panel-bg rounded-xl px-2.5 py-2 mt-1 relative overflow-hidden"
+              >
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMobilePage(0)}
+                    className={`py-2 px-2 rounded-lg border text-[10px] font-mono uppercase tracking-wider font-bold transition-all active:scale-95 ${
+                      activeMobilePage === 0
+                        ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF] text-glow-blue shadow-[0_0_10px_rgba(0,229,255,0.25)]'
+                        : 'bg-[#030712]/60 border-[#00E5FF]/25 text-[#00E5FF]/75 hover:border-[#00E5FF]/60 hover:text-[#00E5FF]'
+                    }`}
+                  >
+                    Home
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveMobilePage(1)}
+                    className={`py-2 px-2 rounded-lg border text-[10px] font-mono uppercase tracking-wider font-bold transition-all active:scale-95 ${
+                      activeMobilePage === 1
+                        ? 'bg-[#FF6A00]/20 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_10px_rgba(255,106,0,0.25)]'
+                        : 'bg-[#030712]/60 border-[#FF6A00]/25 text-[#FF6A00]/75 hover:border-[#FF6A00]/60 hover:text-[#FF6A00]'
+                    }`}
+                  >
+                    Records
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendFeedback}
+                    className="py-2 px-2 rounded-lg border bg-[#030712]/60 border-[#00FF87]/30 hover:border-[#00FF87] text-[#00FF87]/85 hover:text-[#00FF87] text-[10px] font-mono uppercase tracking-wider font-bold transition-all active:scale-95"
+                  >
+                    Feedback
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveMobilePage(2)}
+                    className="py-2 px-2 rounded-lg border bg-[#030712]/60 border-purple-400/35 hover:border-purple-300 text-purple-300 hover:text-white text-[10px] font-mono uppercase tracking-wider font-bold transition-all active:scale-95"
+                  >
+                    Profile
+                  </button>
+                </div>
+              </nav>
+            )}
           </div>
         </div>
       );
