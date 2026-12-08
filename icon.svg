@@ -19,7 +19,7 @@
   </defs>
 
   <!-- Dark background -->
-  <rect width="512" height="512" rx="112" fill="#090d16"/>
+  <rect width="512" height="512" rx="25" fill="#090d16"/>
 
   <!-- Clean green neon checkbox square -->
   <rect
