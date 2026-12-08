@@ -34,7 +34,7 @@
     .text-glow-orange { text-shadow: 0 0 12px rgba(255, 106, 0, 0.85); }
     .text-glow-green { text-shadow: 0 0 10px rgba(0, 255, 135, 0.75); }
     .text-glow-white { text-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
- 
+
     .input-glow-green {
       color: #00FF87;
       text-shadow: 0 0 10px rgba(0, 255, 135, 0.75);
@@ -68,11 +68,11 @@
     @keyframes scifi-charge-pulse {
       0% {
         transform: scale(0);
-        opacity: 0.95;
+        opacity: 0.90;
         filter: blur(1px) drop-shadow(0 0 10px rgba(255, 106, 0, 0.9));
       }
       100% {
-        transform: scale(1.20);
+        transform: scale(1.80);
         opacity: 0;
         filter: blur(14px) drop-shadow(0 0 30px rgba(255, 106, 0, 0.95));
       }
@@ -129,28 +129,44 @@
         opacity: 1;
       }
       100% {
-        transform: translateX(420px);
+        transform: translateX(100%);
         opacity: 0;
       }
     }
 
     .animate-card-pulse-wave {
-      animation: card-pulse-wave-sweep 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: card-pulse-wave-sweep 1000ms cubic-bezier(0.6, 0, 0.2, 1) forwards;
     }
 
-    @keyframes card-pulse-wave-reverse-sweep {
+    @keyframes neon-bar-flicker-out {
       0% {
-        transform: translateX(0px);
-        opacity: 0.45;
+        opacity: 1;
+        box-shadow: var(--rail-glow);
+      }
+      18% {
+        opacity: 0;
+        box-shadow: none;
+      }
+      36% {
+        opacity: 0.95;
+        box-shadow: var(--rail-glow);
+      }
+      55% {
+        opacity: 0;
+        box-shadow: none;
+      }
+      74% {
+        opacity: 0.85;
+        box-shadow: var(--rail-glow);
       }
       100% {
-        transform: translateX(-360px);
-        opacity: 0.45;
+        opacity: 0;
+        box-shadow: none;
       }
     }
 
-    .animate-card-pulse-wave-reverse {
-      animation: card-pulse-wave-reverse-sweep 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .animate-neon-bar-flicker-out {
+      animation: neon-bar-flicker-out 0.48s linear forwards;
     }
   </style>
 </head>
@@ -161,7 +177,6 @@
     const { useState, useEffect, useMemo, useRef } = React;
     const { createPortal } = ReactDOM;
 
-    // ErrorBoundary para capturar cualquier fallo en tiempo de ejecución
     class PreviewErrorBoundary extends React.Component {
       constructor(props) {
         super(props);
@@ -202,19 +217,8 @@
       }
     }
 
-    // Iconos SVG ligeros y autocontenidos
     const IconTrash = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="3 6 5 6 21 6" />
         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
         <line x1="10" y1="11" x2="10" y2="17" />
@@ -222,51 +226,14 @@
       </svg>
     );
 
-    const IconCurvedUpArrow = ({ size = 16, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
-        <path d="M19 20v-6a7 7 0 0 0-7-7H8V3" />
-        <polyline points="4.5 6.5 8 3 11.5 6.5" />
-      </svg>
-    );
-
     const IconActivity = ({ size = 20, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
       </svg>
     );
 
     const IconCalendar = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
         <line x1="16" y1="2" x2="16" y2="6" />
         <line x1="8" y1="2" x2="8" y2="6" />
@@ -275,116 +242,46 @@
     );
 
     const IconChevronRight = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="9 18 15 12 9 6" />
       </svg>
     );
 
     const IconCamera = ({ size = 12, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
         <circle cx="12" cy="13" r="4" />
       </svg>
     );
 
     const IconRotateCcw = ({ size = 12, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="1 4 1 10 7 10" />
         <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
       </svg>
     );
 
     const IconCheck = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="20 6 9 17 4 12" />
       </svg>
     );
 
     const IconX = ({ size = 12, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
       </svg>
     );
 
     const IconChevronLeft = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="15 18 9 12 15 6" />
       </svg>
     );
 
     const IconDownload = ({ size = 13, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
         <polyline points="7 10 12 15 17 10" />
         <line x1="12" y1="15" x2="12" y2="3" />
@@ -392,17 +289,7 @@
     );
 
     const IconStackedCoins = ({ size = 14, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <ellipse cx="12" cy="14.5" rx="7.5" ry="3.2" />
         <path d="M4.5 14.5v3.5c0 1.77 3.36 3.2 7.5 3.2s7.5-1.43 7.5-3.2v-3.5" />
         <ellipse cx="12" cy="7.5" rx="7.5" ry="3.2" />
@@ -411,17 +298,7 @@
     );
 
     const IconTotalLayers = ({ size = 13, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polygon points="12 2 2 7 12 12 22 7 12 2" />
         <polyline points="2 17 12 22 22 17" />
         <polyline points="2 12 12 17 22 12" />
@@ -429,35 +306,14 @@
     );
 
     const IconAverageTrend = ({ size = 13, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
         <polyline points="17 6 23 6 23 12" />
       </svg>
     );
 
-    // Profile icon for Crew ID profile selector
     const IconUserProfile = ({ size = 13, className = '' }) => (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={className}
-      >
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
         <circle cx="12" cy="7" r="4" />
       </svg>
@@ -486,11 +342,11 @@
         } else if (prevActiveRef.current) {
           prevActiveRef.current = false;
           setAnimSeq((s) => s + 1);
-          setPhase('reversing');
-          const reverseTimer = setTimeout(() => {
+          setPhase('flickering');
+          const flickerTimer = setTimeout(() => {
             setPhase('idle');
-          }, 450);
-          return () => clearTimeout(reverseTimer);
+          }, 480);
+          return () => clearTimeout(flickerTimer);
         }
       }, [active, triggerKey]);
 
@@ -498,7 +354,7 @@
         return (
           <div
             aria-hidden="true"
-            className="w-1 h-full rounded-l-xl shrink-0 pointer-events-none transition-all duration-300"
+            className="absolute inset-y-0 left-0 w-1 rounded-l-xl shrink-0 pointer-events-none transition-all duration-[10ms]"
             style={{
               backgroundColor: color,
               opacity: 0.45,
@@ -516,22 +372,21 @@
           {phase === 'sweeping' && (
             <div
               key={`fwd-${animSeq}`}
-              className="absolute inset-y-0 left-0 w-24 animate-card-pulse-wave"
+              className="absolute inset-y-0 left-0 w-full animate-card-pulse-wave"
               style={{
-                background: `linear-gradient(90deg, transparent 0%, ${color}55 45%, ${color}CC 85%, ${color} 100%)`,
+                background: `linear-gradient(90deg, transparent 0%, transparent 72%, ${color}55 86%, ${color}CC 95%, ${color} 100%)`,
                 filter: 'blur(3px)'
               }}
             />
           )}
 
-          {phase === 'reversing' && (
+          {phase === 'flickering' && (
             <div
-              key={`rev-${animSeq}`}
-              className="absolute inset-y-0 right-0 w-1 animate-card-pulse-wave-reverse"
+              key={`flicker-${animSeq}`}
+              className="absolute inset-y-0 right-0 w-1 rounded-r-xl animate-neon-bar-flicker-out"
               style={{
                 backgroundColor: color,
-                opacity: 0.45,
-                boxShadow: 'none'
+                '--rail-glow': glowShadow
               }}
             />
           )}
@@ -850,16 +705,18 @@
                     }}
                   />
                   <div
-                    className="absolute font-numbers text-[9px] tracking-tight pointer-events-none transition-colors duration-300 whitespace-nowrap"
-                    style={{
-                      transform: `translate(${lx}px, ${ly}px)`,
-                      color: m.reached ? 'rgba(255, 106, 0, 0.95)' : 'rgba(148, 163, 184, 0.45)',
-                      textShadow: m.reached ? '0 0 10px rgba(255, 106, 0, 0.8)' : 'none',
-                      fontWeight: m.reached ? 700 : 400
-                    }}
-                  >
-                    €{m.amount}
-                  </div>
+            className="absolute font-numbers text-[9px] tracking-tight pointer-events-none transition-colors duration-300 whitespace-nowrap"
+            style={{
+              transform: `translate(${lx}px, ${ly}px)`,
+              color: m.reached ? '#FF6A00' : 'rgba(255, 106, 0, 0.72)',
+              textShadow: m.reached
+                ? '0 0 10px rgba(255, 106, 0, 0.85)'
+                : '0 0 6px rgba(255, 106, 0, 0.25)',
+              fontWeight: m.reached ? 700 : 500
+            }}
+          >
+            €{m.amount}
+          </div>
                 </React.Fragment>
               );
             })}
@@ -870,10 +727,7 @@
               Target Achieved {progressPct.toFixed(0)}%
             </span>
 
-            <span
-              aria-hidden="true"
-              className="text-xs leading-none text-[#00E5FF] text-glow-blue select-none"
-            >
+            <span aria-hidden="true" className="text-xs leading-none text-[#00E5FF] text-glow-blue select-none">
               •
             </span>
 
@@ -1129,7 +983,6 @@
       const DEFAULT_CREW_ID = '100001';
       const CREW_ID_STORAGE_KEY = 'scifi_commissions_active_crew_id_v1';
 
-      // Normalize any Crew ID input strictly to a 6-digit numeric string
       const normalizeSixDigitCrewId = (rawValue) => {
         const digitsOnly = String(rawValue || '').replace(/\D/g, '').slice(0, 6);
         return digitsOnly.padStart(6, '0');
@@ -1175,7 +1028,6 @@
           const scopedKey = getRecordsStorageKey(normalizedId);
           let saved = localStorage.getItem(scopedKey);
 
-          // Backward-compatible migration for legacy single-user or 8-digit records on default Crew ID
           if (!saved && normalizedId === DEFAULT_CREW_ID) {
             const legacySaved =
               localStorage.getItem('scifi_commissions_records_v1:10000001') ||
@@ -1922,7 +1774,7 @@
               <div className="hidden lg:flex items-center text-[10px] font-mono uppercase tracking-widest text-[#00E5FF]/55">
                 <span>Crew Profile Workspace</span>
               </div>
-              {/* 6-digit Crew ID Profile Selector in top-right slot */}
+
               <div
                 data-no-page-swipe="true"
                 className="ml-auto inline-flex items-center gap-1.5 bg-[#0F172A] border border-[#00E5FF]/30 hover:border-[#00E5FF]/60 rounded-full px-2.5 py-1 transition-colors shadow-[0_0_10px_rgba(0,229,255,0.08)]"
