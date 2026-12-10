@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dutypay-offline-v5';
+const CACHE_NAME = 'dutypay-offline-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -44,8 +44,40 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+const isCoreAssetRequest = (request) => {
+  if (request.mode === 'navigate') return true;
+  try {
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return false;
+    return CORE_ASSETS.some((asset) => {
+      const resolved = new URL(asset, self.location.origin).pathname;
+      return url.pathname === resolved || (asset === './' && url.pathname.endsWith('/'));
+    });
+  } catch (_) {
+    return false;
+  }
+};
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  if (isCoreAssetRequest(event.request)) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          return cached || caches.match('./index.html');
+        })
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
@@ -59,12 +91,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          return new Response('', { status: 503, statusText: 'Offline' });
-        });
+        .catch(() => new Response('', { status: 503, statusText: 'Offline' }));
     })
   );
 });
