@@ -289,6 +289,14 @@
       </svg>
     );
 
+    const IconUpload = ({ size = 13, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+    );
+
     const IconStackedCoins = ({ size = 14, className = '' }) => (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <ellipse cx="12" cy="14.5" rx="7.5" ry="3.2" />
@@ -626,69 +634,39 @@
       };
     };
 
-    const SciFiRing = ({
-      color,
-      size = 104,
-      triggerValue,
+    const HorizontalNetProgress = ({
+      color = '#FF6A00',
       currentNet = 0,
       monthlyTarget = 250,
-      onTargetChange,
-      children
+      onTargetChange
     }) => {
-      const [pulseKey, setPulseKey] = useState(0);
       const [isEditingTarget, setIsEditingTarget] = useState(false);
       const [draftTarget, setDraftTarget] = useState(String(monthlyTarget));
-      const isInitialMount = useRef(true);
 
       useEffect(() => {
         setDraftTarget(String(monthlyTarget));
       }, [monthlyTarget]);
 
-      useEffect(() => {
-        if (isInitialMount.current) {
-          isInitialMount.current = false;
-          return;
-        }
-        if (triggerValue !== undefined && triggerValue !== 0) {
-          setPulseKey((prev) => prev + 1);
-        }
-      }, [triggerValue]);
-
       const roundToNearestFifty = (amount) => {
         return Math.round((Number(amount) || 0) / 50) * 50;
       };
 
-      const milestones = useMemo(() => {
-        const safeTarget = Math.max(50, Number(monthlyTarget) || 250);
-        const stepSpacing = 72;
-        const thirdIndex = 2;
-        const bottomAngle = 90;
+      const safeTarget = Math.max(50, roundToNearestFifty(monthlyTarget) || 250);
 
+      const milestones = useMemo(() => {
         return Array.from({ length: 5 }, (_, idx) => {
           const step = idx + 1;
           const fraction = step / 5;
-          const roundedAmount = roundToNearestFifty(safeTarget * fraction);
-          const angleDeg = bottomAngle + (idx - thirdIndex) * stepSpacing;
-          const angleRad = (angleDeg * Math.PI) / 180;
-          const reached = currentNet >= roundedAmount && roundedAmount > 0;
-          return {
-            step,
-            fraction,
-            amount: roundedAmount,
-            angleDeg,
-            angleRad,
-            reached
-          };
+          const amount = roundToNearestFifty(safeTarget * fraction);
+          const pct = fraction * 100;
+          const reached = currentNet >= amount && amount > 0;
+          return { step, amount, pct, reached };
         });
-      }, [monthlyTarget, currentNet]);
+      }, [safeTarget, currentNet]);
 
       const progressPct = useMemo(() => {
-        const safeTarget = Math.max(50, Number(monthlyTarget) || 250);
         return Math.min(100, Math.max(0, (currentNet / safeTarget) * 100));
-      }, [currentNet, monthlyTarget]);
-
-      const outerContainerSize = size + 64;
-      const radius = size / 2 + 12;
+      }, [currentNet, safeTarget]);
 
       const commitTarget = () => {
         const parsed = parseFloat(String(draftTarget).replace(',', '.'));
@@ -701,126 +679,106 @@
       };
 
       return (
-        <div className="w-full flex flex-col items-center gap-2">
-          <div
-            className="relative flex items-center justify-center rounded-full"
-            style={{ width: outerContainerSize, height: outerContainerSize }}
-          >
-            <div
-              className="relative flex items-center justify-center rounded-full"
-              style={{ width: size, height: size }}
-            >
-              <div
-                className="absolute w-full h-full rounded-full border-[4px]"
-                style={{
-                  borderColor: `${color}85`,
-                  boxShadow: `0 0 12px ${color}20 inset, 0 0 12px ${color}20`
-                }}
-              />
-
-              <div
-                className="absolute rounded-full"
-                style={{
-                  width: '85%',
-                  height: '85%',
-                  background: `radial-gradient(circle, ${color}12 0%, transparent 80%)`
-                }}
-              />
-
-              {pulseKey > 0 && (
-                <div
-                  key={pulseKey}
-                  className="absolute rounded-full animate-single-pulse"
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    background: `radial-gradient(circle, ${color}FF 0%, ${color}70 30%, ${color}20 70%, transparent 100%)`,
-                    pointerEvents: 'none'
-                  }}
-                />
-              )}
-
-              <div className="absolute flex flex-col items-center justify-center text-center z-10">
-                {children}
-              </div>
+        <div className="w-full flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-widest text-[#FF6A00] font-semibold flex items-center gap-1.5">
+                <IconStackedCoins size={14} className="shrink-0 text-[#FF6A00]" />
+                <span>Net Commission</span>
+              </span>
+              <span className="text-base sm:text-lg font-bold text-[#FF6A00] text-glow-orange font-numbers leading-none">
+                {formatCurrency(currentNet)}
+              </span>
             </div>
 
-            {milestones.map((m) => {
-              const x = Math.cos(m.angleRad) * radius;
-              const y = Math.sin(m.angleRad) * radius;
-              const labelRadius = radius + 16;
-              const lx = Math.cos(m.angleRad) * labelRadius;
-              const ly = Math.sin(m.angleRad) * labelRadius;
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono text-[#FF6A00]/85 leading-none whitespace-nowrap">
+                {progressPct.toFixed(0)}% Achieved
+              </span>
 
-              return (
-                <React.Fragment key={m.step}>
-                  <div
-                    className="absolute w-1.5 h-1.5 rounded-full transition-all duration-300 pointer-events-none"
-                    style={{
-                      transform: `translate(${x}px, ${y}px)`,
-                      backgroundColor: m.reached ? color : 'rgba(148, 163, 184, 0.45)',
-                      boxShadow: m.reached ? `0 0 10px ${color}` : 'none'
+              <span aria-hidden="true" className="text-xs leading-none text-[#00E5FF] text-glow-blue select-none">
+                •
+              </span>
+
+              {isEditingTarget ? (
+                <div className="inline-flex items-center gap-1 z-20">
+                  <span className="text-[10px] font-mono text-[#00E5FF]/70 leading-none whitespace-nowrap">
+                    Target €
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftTarget}
+                    onChange={(e) => setDraftTarget(e.target.value)}
+                    onBlur={commitTarget}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitTarget();
+                      if (e.key === 'Escape') {
+                        setDraftTarget(String(monthlyTarget));
+                        setIsEditingTarget(false);
+                      }
                     }}
+                    className="w-16 bg-[#030712] border border-[#FF6A00]/60 rounded px-1.5 py-0.5 text-[10px] font-numbers text-[#FF6A00] outline-none text-center leading-none"
+                    autoFocus
                   />
-                  <div
-            className="absolute font-numbers text-[9px] tracking-tight pointer-events-none transition-colors duration-300 whitespace-nowrap"
-            style={{
-              transform: `translate(${lx}px, ${ly}px)`,
-              color: m.reached ? '#FF6A00' : 'rgba(255, 106, 0, 0.72)',
-              textShadow: m.reached
-                ? '0 0 10px rgba(255, 106, 0, 0.85)'
-                : '0 0 6px rgba(255, 106, 0, 0.25)',
-              fontWeight: m.reached ? 700 : 500
-            }}
-          >
-            €{m.amount}
-          </div>
-                </React.Fragment>
-              );
-            })}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingTarget(true)}
+                  className="text-[10px] font-mono text-[#FF6A00]/85 hover:text-[#FF6A00] underline decoration-dotted underline-offset-2 transition-colors cursor-pointer z-20 leading-none whitespace-nowrap"
+                  title="Click to adjust monthly target"
+                >
+                  Target €{safeTarget}
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="w-full flex items-center justify-center gap-2 pt-0.5 min-h-[20px] flex-wrap">
-            <span className="text-[10px] font-mono text-[#FF6A00]/85 leading-none whitespace-nowrap">
-              Target Achieved {progressPct.toFixed(0)}%
-            </span>
+          <div className="relative w-full pt-1 pb-3.5">
+            <div className="relative w-full h-2.5 rounded-full bg-[#030712]/80 border border-[#FF6A00]/30 overflow-hidden shadow-[inset_0_0_8px_rgba(0,0,0,0.85)]">
+              <div
+                className="h-full rounded-full transition-all duration-500 ease-out"
+                style={{
+                  width: `${progressPct}%`,
+                  background: `linear-gradient(90deg, ${color}80 0%, ${color} 100%)`,
+                  boxShadow: `0 0 12px ${color}`
+                }}
+              />
 
-            <span aria-hidden="true" className="text-xs leading-none text-[#00E5FF] text-glow-blue select-none">
-              •
-            </span>
-
-            {isEditingTarget ? (
-              <div className="inline-flex items-center gap-1 z-20">
-                <span className="text-[10px] font-mono text-[#00E5FF]/70 leading-none whitespace-nowrap">
-                  Target €
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={draftTarget}
-                  onChange={(e) => setDraftTarget(e.target.value)}
-                  onBlur={commitTarget}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitTarget();
-                    if (e.key === 'Escape') {
-                      setDraftTarget(String(monthlyTarget));
-                      setIsEditingTarget(false);
-                    }
-                  }}
-                  className="w-16 bg-[#030712] border border-[#FF6A00]/60 rounded px-1.5 py-0.5 text-[10px] font-numbers text-[#FF6A00] outline-none text-center leading-none"
-                  autoFocus
+              {milestones.slice(0, 4).map((m) => (
+                <div
+                  key={`tick-${m.step}`}
+                  aria-hidden="true"
+                  className="absolute top-0 bottom-0 w-px bg-[#0F172A]/90 pointer-events-none"
+                  style={{ left: `${m.pct}%` }}
                 />
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsEditingTarget(true)}
-                className="text-[10px] font-mono text-[#FF6A00]/85 hover:text-[#FF6A00] underline decoration-dotted underline-offset-2 transition-colors cursor-pointer z-20 leading-none whitespace-nowrap"
-                title="Click to adjust monthly target"
-              >
-                Target €{roundToNearestFifty(monthlyTarget)}
-              </button>
-            )}
+              ))}
+            </div>
+
+            <div className="relative w-full mt-1 h-3">
+              {milestones.map((m) => {
+                const alignClass =
+                  m.step === 5
+                    ? '-translate-x-full text-right'
+                    : '-translate-x-1/2 text-center';
+                return (
+                  <span
+                    key={`lbl-${m.step}`}
+                    style={{
+                      left: `${m.pct}%`,
+                      color: m.reached ? '#FF6A00' : 'rgba(255, 106, 0, 0.55)',
+                      textShadow: m.reached ? '0 0 8px rgba(255, 106, 0, 0.75)' : 'none'
+                    }}
+                    className={`absolute top-0 font-numbers text-[9px] leading-none whitespace-nowrap transition-colors duration-300 ${alignClass} ${
+                      m.reached ? 'font-bold' : 'font-normal'
+                    }`}
+                  >
+                    €{m.amount}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </div>
       );
@@ -972,10 +930,9 @@
                 : 'border-[#00E5FF]/20 hover:border-[#00E5FF]/50'
             }`}
           >
-            <span className="text-[8px] font-mono text-[#00E5FF]/40 uppercase absolute top-0.5">{label}</span>
             <span
               key={advanceAnimKey > 0 ? `spin-${advanceAnimKey}` : `val-${value}`}
-              className={`text-xs font-bold font-numbers mt-2 leading-none text-[#00E5FF] text-glow-blue ${
+              className={`text-xs font-bold font-numbers leading-none text-[#00E5FF] text-glow-blue ${
                 advanceAnimKey > 0 ? 'animate-day-spin' : ''
               }`}
             >
@@ -1220,6 +1177,8 @@
         [notifications]
       );
 
+      const isNotificationSenderAllowed = normalizeSixDigitCrewId(crewId) === '840802';
+
       const handleOpenNotifications = () => {
         if (isProfileLocked) {
           setActiveMobilePage(2);
@@ -1227,11 +1186,15 @@
           return;
         }
         setActiveMobilePage(3);
-        setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
+      };
+
+      const handleAcknowledgeNotification = (id) => {
+        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
       };
 
       const handlePublishNotification = (e) => {
         if (e && e.preventDefault) e.preventDefault();
+        if (!isNotificationSenderAllowed) return;
         const title = notifTitleDraft.trim() || 'App Update';
         const message = notifBodyDraft.trim();
         if (!message) return;
@@ -1242,7 +1205,7 @@
             title,
             message,
             timestamp: Date.now(),
-            read: true
+            read: false
           },
           ...prev
         ]);
@@ -1261,9 +1224,12 @@
           if (savedProfile) {
             const parsed = JSON.parse(savedProfile);
             if (parsed && typeof parsed === 'object') {
+              const rawRole = String(parsed.role || '').toUpperCase();
+              const validRole = ['FA', 'UPRANKER', 'CM'].includes(rawRole) ? rawRole : '';
               return {
                 firstName: String(parsed.firstName || ''),
                 lastName: String(parsed.lastName || ''),
+                role: validRole,
                 baseCode: String(parsed.baseCode || '').toUpperCase().slice(0, 3),
                 email: String(parsed.email || '')
               };
@@ -1275,6 +1241,7 @@
         return {
           firstName: '',
           lastName: '',
+          role: '',
           baseCode: '',
           email: ''
         };
@@ -1305,14 +1272,21 @@
         return /^\d{6}$/.test(normalized) && normalized !== '000000';
       };
 
+      const isValidRole = (rawRole) => ['FA', 'UPRANKER', 'CM'].includes(String(rawRole || '').toUpperCase());
+
       const isProfileComplete = useMemo(() => {
-        return isValidCrewId(crewId) && Boolean(profileData.firstName.trim());
-      }, [crewId, profileData.firstName]);
+        return (
+          isValidCrewId(crewId) &&
+          Boolean(profileData.firstName.trim()) &&
+          isValidRole(profileData.role)
+        );
+      }, [crewId, profileData.firstName, profileData.role]);
 
       const [isProfileLocked, setIsProfileLocked] = useState(() => {
         const hasValidCrew = isValidCrewId(crewId);
         const hasFirst = Boolean(String(profileData?.firstName || '').trim());
-        return !(hasValidCrew && hasFirst);
+        const hasRole = isValidRole(profileData?.role);
+        return !(hasValidCrew && hasFirst && hasRole);
       });
 
       useEffect(() => {
@@ -1333,12 +1307,13 @@
 
         const normalizedCrew = normalizeSixDigitCrewId(profileCrewDraft || crewId);
         const trimmedFirst = profileData.firstName.trim();
+        const trimmedRole = String(profileData.role || '').toUpperCase();
 
-        if (!isValidCrewId(normalizedCrew) || !trimmedFirst) {
+        if (!isValidCrewId(normalizedCrew) || !trimmedFirst || !isValidRole(trimmedRole)) {
           setProfileSavedNotice(
             normalizedCrew === '000000'
               ? 'Crew ID cannot be 000000'
-              : 'Crew ID and First Name are mandatory'
+              : 'Crew ID, First Name, and Role are mandatory'
           );
           return;
         }
@@ -1346,6 +1321,7 @@
         const cleanedProfile = {
           firstName: trimmedFirst,
           lastName: profileData.lastName.trim(),
+          role: trimmedRole,
           baseCode: profileData.baseCode.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3),
           email: profileData.email.trim()
         };
@@ -1741,6 +1717,160 @@
         URL.revokeObjectURL(url);
       };
 
+      const csvInputRef = useRef(null);
+      const [csvImportStatus, setCsvImportStatus] = useState('');
+
+      const parseCsvLine = (line) => {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      };
+
+      const handleImportCsv = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        try {
+          const text = await file.text();
+          const lines = text
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean);
+
+          if (lines.length < 2) {
+            setCsvImportStatus('CSV has no records');
+            setTimeout(() => setCsvImportStatus(''), 3500);
+            return;
+          }
+
+          const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+          const colIdx = (name, fallback) => {
+            const idx = headers.indexOf(name);
+            return idx !== -1 ? idx : fallback;
+          };
+
+          const iDate = colIdx('date', 0);
+          const iRoster = colIdx('roster status', 1);
+          const iSectors = colIdx('sectors', 2);
+          const iSectorCode = colIdx('sector code', 3);
+          const iDistTier = colIdx('distance tier', 4);
+          const iTierVal = colIdx('tier value (eur)', 5);
+          const iCc5 = colIdx('cc5 on board', 6);
+          const iEpos1 = colIdx('epos 1', 7);
+          const iEpos2 = colIdx('epos 2', 8);
+          const iEpos3 = colIdx('epos 3', 9);
+          const iEpos4 = colIdx('epos 4', 10);
+          const iSales = colIdx('total sales (eur)', 11);
+          const iGrossRate = colIdx('gross rate (%)', 12);
+          const iGross = colIdx('gross commission (eur)', 13);
+          const iBijzonder = colIdx('bijzonder (%)', 14);
+          const iNet = colIdx('net commission (eur)', 15);
+
+          const importedRecords = [];
+          for (let r = 1; r < lines.length; r++) {
+            const cols = parseCsvLine(lines[r]);
+            if (!cols.length || !cols[iDate]) continue;
+
+            const dateStr = cols[iDate];
+            const parsedDate = parseDateStr(dateStr);
+            const timestamp = parsedDate && !Number.isNaN(parsedDate.getTime())
+              ? parsedDate.getTime()
+              : Date.now() - r * 1000;
+
+            const e1 = parseFloat(cols[iEpos1]) || 0;
+            const e2 = parseFloat(cols[iEpos2]) || 0;
+            const e3 = parseFloat(cols[iEpos3]) || 0;
+            const e4 = parseFloat(cols[iEpos4]) || 0;
+            const roster = cols[iRoster] || 'SALE';
+            const cc5 = String(cols[iCc5] || '').toLowerCase() === 'yes';
+            const grossRate = parseFloat(cols[iGrossRate]) || (cc5 ? 2 : 2.5);
+            const bijzonder = parseFloat(cols[iBijzonder]);
+            const bijzonderRate = Number.isFinite(bijzonder) ? bijzonder : 40.2;
+
+            const sales =
+              roster === 'SALE'
+                ? parseFloat(cols[iSales]) || e1 + e2 + e3 + e4
+                : 0;
+            const gross =
+              roster === 'SALE'
+                ? parseFloat(cols[iGross]) || sales * (grossRate / 100)
+                : 0;
+            const net =
+              roster === 'SALE'
+                ? parseFloat(cols[iNet]) || gross * (Math.max(0, 100 - bijzonderRate) / 100)
+                : 0;
+
+            const sectorCode = cols[iSectorCode] || '';
+            const sectorCodes = sectorCode
+              ? sectorCode.split(/\s*\+\s*/).map((s) => s.replace(/^\d+x\s*/i, '').trim()).filter(Boolean)
+              : [];
+
+            importedRecords.push({
+              id: `imp-${Date.now()}-${r}-${Math.random().toString(36).slice(2, 6)}`,
+              crewId: normalizeSixDigitCrewId(crewId),
+              userName: getProfileDisplayName(profileData, crewId),
+              dateStr,
+              timestamp,
+              rosterStatus: roster,
+              details: cols[iSectors] || (roster === 'SALE' ? '2 Sectors' : roster),
+              sectorCodes,
+              sectorCode,
+              distanceTier: cols[iDistTier] || '',
+              tierValue: parseFloat(cols[iTierVal]) || 0,
+              cc5OnBoard: cc5,
+              epos1: e1,
+              epos2: e2,
+              epos3: e3,
+              epos4: e4,
+              sales,
+              grossRateUsed: grossRate,
+              gross,
+              bijzonderRate,
+              net
+            });
+          }
+
+          if (importedRecords.length === 0) {
+            setCsvImportStatus('No valid rows found');
+          } else {
+            setCommissions((prev) => {
+              const existingKeys = new Set(
+                prev.map((rec) => `${rec.dateStr}|${rec.rosterStatus}|${rec.details}|${Number(rec.sales || 0).toFixed(2)}`)
+              );
+              const uniqueNew = importedRecords.filter(
+                (rec) => !existingKeys.has(`${rec.dateStr}|${rec.rosterStatus}|${rec.details}|${Number(rec.sales || 0).toFixed(2)}`)
+              );
+              return [...uniqueNew, ...prev].sort((a, b) => b.timestamp - a.timestamp);
+            });
+            setCsvImportStatus(`Imported ${importedRecords.length} record${importedRecords.length > 1 ? 's' : ''}`);
+          }
+        } catch (err) {
+          console.error('CSV import error:', err);
+          setCsvImportStatus('Failed to import CSV');
+        } finally {
+          if (csvInputRef.current) csvInputRef.current.value = '';
+          setTimeout(() => setCsvImportStatus(''), 3500);
+        }
+      };
+
       const formatCurrentFeedbackDate = () => {
         const now = new Date();
         const day = String(now.getDate()).padStart(2, '0');
@@ -1758,7 +1888,8 @@
       const buildFeedbackBody = () => {
         const dateStamp = formatCurrentFeedbackDate();
         const message = (feedbackText || '').trim();
-        return message ? `${message}\n\nFeedback sent on ${dateStamp}` : `Feedback sent on ${dateStamp}`;
+        const footer = `\n\nFeedback sent on ${dateStamp}`;
+        return message ? `${message}${footer}` : footer;
       };
 
       const handleOpenFeedback = () => {
@@ -1889,12 +2020,40 @@
           const [year, month, day] = entryDate.split('-');
           const timestamp = new Date(year, month - 1, day).getTime();
 
+          const sectorCountNum =
+            details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
+          const route1Multiplier = sectorCountNum === 1 ? 1 : 2;
+          const route2Multiplier = sectorCountNum <= 2 ? 0 : sectorCountNum === 3 ? 1 : 2;
+
           const sectorMeta1 = isSaleDay ? getSectorMeta(selectedSector1) : null;
-          const sectorMeta2 = isSaleDay ? getSectorMeta(selectedSector2) : null;
+          const sectorMeta2 = isSaleDay && route2Multiplier > 0 && selectedSector1 ? getSectorMeta(selectedSector2) : null;
+
+          const weightedEntries = [];
+          if (sectorMeta1) {
+            weightedEntries.push({
+              code: sectorMeta1.code,
+              tier: sectorMeta1.tier,
+              count: route1Multiplier,
+              value: (Number(sectorMeta1.tierValue) || 0) * route1Multiplier
+            });
+          }
+          if (sectorMeta2) {
+            weightedEntries.push({
+              code: sectorMeta2.code,
+              tier: sectorMeta2.tier,
+              count: route2Multiplier,
+              value: (Number(sectorMeta2.tierValue) || 0) * route2Multiplier
+            });
+          }
+
           const activeMetas = [sectorMeta1, sectorMeta2].filter(Boolean);
-          const combinedSectorCode = activeMetas.map((m) => m.code).join(' + ');
-          const combinedDistanceTier = activeMetas.map((m) => m.tier).join(' + ');
-          const combinedTierValue = activeMetas.reduce((acc, m) => acc + (Number(m.tierValue) || 0), 0);
+          const combinedSectorCode = weightedEntries
+            .map((e) => (e.count > 1 ? `${e.count}x ${e.code}` : e.code))
+            .join(' + ');
+          const combinedDistanceTier = weightedEntries
+            .map((e) => (e.count > 1 ? `${e.count}x ${e.tier}` : e.tier))
+            .join(' + ');
+          const combinedTierValue = weightedEntries.reduce((acc, e) => acc + (Number(e.value) || 0), 0);
 
           const recordPayload = {
             crewId: normalizeSixDigitCrewId(crewId),
@@ -2154,7 +2313,8 @@
                 )}
 
                 <div
-                  className={`panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden transition-all ${
+                  style={isDateCardActive ? { backgroundColor: '#060B18' } : undefined}
+                  className={`panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden transition-colors duration-300 ${
                     editingId ? 'ring-1 ring-[#FF6A00]/50' : ''
                   }`}
                 >
@@ -2167,81 +2327,94 @@
                     />
                   </div>
 
-                  <div className="relative z-20 flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] text-[#00E5FF]/70 uppercase font-mono font-semibold tracking-widest flex items-center">
+                  <div className="relative z-20 flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[10px] text-[#00E5FF]/70 uppercase font-mono font-semibold tracking-widest flex items-center shrink-0">
                       <IconChevronRight size={12} className="mr-1" /> 1 • Date
                     </span>
-
-                  </div>
-
-                  <div data-no-page-swipe="true" className="relative z-20 grid grid-cols-3 gap-2 items-stretch h-[42px]">
-                    <VerticalWheelSelector
-                      label="D"
-                      fullLabel="Day"
-                      value={dayVal}
-                      onChange={setDayVal}
-                      min={1}
-                      max={31}
-                      formatVal={(v) => String(v).padStart(2, '0')}
-                      advanceAnimKey={dayAdvanceAnimKey}
-                      magnifierSide="right"
-                    />
-                    <VerticalWheelSelector
-                      label="M"
-                      fullLabel="Month"
-                      value={monthVal}
-                      onChange={setMonthVal}
-                      min={1}
-                      max={12}
-                      formatVal={formatMonth}
-                      magnifierSide="right"
-                    />
-                    <VerticalWheelSelector
-                      label="Y"
-                      fullLabel="Year"
-                      value={yearVal}
-                      onChange={setYearVal}
-                      min={2025}
-                      max={2030}
-                      formatVal={(v) => String(v)}
-                      magnifierSide="left"
-                    />
-                  </div>
-
-                  <div className="relative z-20 grid grid-cols-3 gap-2 items-center mt-1 min-h-[22px]">
-                    <div className="flex justify-center items-center">
+                    <div className="flex items-center justify-center flex-1 min-w-0">
                       {isTodaySelected ? (
-                        <span className="inline-flex items-center text-[10px] font-mono text-gray-400 leading-none py-0.5 select-none whitespace-nowrap">
+                        <span className="inline-flex items-center text-[10px] font-mono text-gray-400 leading-none select-none whitespace-nowrap">
                           <span>This is Today =)</span>
                         </span>
                       ) : (
                         <button
                           type="button"
                           onClick={handleJumpToToday}
-                          className="text-[10px] font-mono text-[#00E5FF] hover:text-white underline decoration-dotted underline-offset-2 leading-none py-0.5 cursor-pointer transition-colors whitespace-nowrap"
+                          className="text-[10px] font-mono text-[#00E5FF] hover:text-white underline decoration-dotted underline-offset-2 leading-none cursor-pointer transition-colors whitespace-nowrap"
                         >
                           Select today?
                         </button>
                       )}
                     </div>
-                    <div />
-                    <div className="flex justify-end items-center">
-                      <button
-                        type="button"
-                        onClick={handleConfirmDate}
-                        className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold uppercase tracking-wider border transition-all active:scale-95 ${
-                          isDateCardActive
-                            ? 'bg-[#00E5FF]/25 border-[#00E5FF] text-[#00E5FF] text-glow-blue shadow-[0_0_10px_rgba(0,229,255,0.35)]'
-                            : 'bg-[#030712]/65 border-[#00E5FF]/35 text-[#00E5FF]/80 hover:border-[#00E5FF] hover:text-[#00E5FF]'
-                        }`}
-                      >
-                        OK
-                      </button>
+                    <span
+                      aria-label="Crew ID"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#030712]/80 border border-[#00E5FF]/35 shadow-[0_0_10px_rgba(0,229,255,0.12)] text-[10px] font-mono text-[#00E5FF] tracking-wider uppercase select-none shrink-0"
+                    >
+                      <IconUserProfile size={11} className="text-[#00E5FF] shrink-0" />
+                      <span>ID: {normalizeSixDigitCrewId(crewId) || '------'}</span>
+                    </span>
+                  </div>
+
+                  <div data-no-page-swipe="true" className="relative z-20 flex items-center gap-2 h-[36px]">
+                    <div className="grid grid-cols-3 gap-2 flex-1 h-full">
+                      <VerticalWheelSelector
+                        label="D"
+                        fullLabel="Day"
+                        value={dayVal}
+                        onChange={setDayVal}
+                        min={1}
+                        max={31}
+                        formatVal={(v) => String(v).padStart(2, '0')}
+                        advanceAnimKey={dayAdvanceAnimKey}
+                        magnifierSide="right"
+                      />
+                      <VerticalWheelSelector
+                        label="M"
+                        fullLabel="Month"
+                        value={monthVal}
+                        onChange={setMonthVal}
+                        min={1}
+                        max={12}
+                        formatVal={formatMonth}
+                        magnifierSide="right"
+                      />
+                      <VerticalWheelSelector
+                        label="Y"
+                        fullLabel="Year"
+                        value={yearVal}
+                        onChange={setYearVal}
+                        min={2025}
+                        max={2030}
+                        formatVal={(v) => String(v)}
+                        magnifierSide="left"
+                      />
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmDate}
+                      className={`h-full px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 flex items-center justify-center gap-1 shrink-0 ${
+                        isDateCardActive
+                          ? 'bg-[#00E5FF]/25 border-[#00E5FF] text-[#00E5FF] text-glow-blue shadow-[0_0_14px_rgba(0,229,255,0.45)]'
+                          : 'bg-[#00E5FF]/15 hover:bg-[#00E5FF]/25 border-[#00E5FF]/70 text-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.22)]'
+                      }`}
+                    >
+                      <IconCheck size={12} />
+                      <span>OK</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden border-white/15">
+                <div
+                  style={
+                    isSectorsCardActive &&
+                    selectedSector1 &&
+                    (details === '1 Sector' || details === '2 Sectors' || selectedSector2)
+                      ? { backgroundColor: '#060B18' }
+                      : undefined
+                  }
+                  className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden border-white/15 transition-colors duration-300"
+                >
                   <div className="absolute inset-0 flex pointer-events-none z-30">
                     <CardNeonRail
                       color="#FFFFFF"
@@ -2269,6 +2442,9 @@
                           onClick={() => {
                             setRosterStatus('SALE');
                             setDetails(optionLabel);
+                            if (num === 1 || num === 2) {
+                              setSelectedSector2('');
+                            }
                             setSectorsRailKey((k) => k + 1);
                           }}
                           className={`h-full rounded-lg font-numbers text-sm font-bold border transition-all flex items-center justify-center active:scale-95 ${
@@ -2291,33 +2467,40 @@
                       >
                         Route / Distance Tier
                       </label>
-                      {(getSectorMeta(selectedSector1) || getSectorMeta(selectedSector2)) && (
-                        <span className="text-[9px] font-mono text-[#00E5FF] font-semibold">
-                          {[getSectorMeta(selectedSector1), getSectorMeta(selectedSector2)]
-                            .filter(Boolean)
-                            .map((m) => m.tier)
-                            .join(' + ')}{' '}
-                          •{' '}
-                          {formatCurrency(
-                            (getSectorMeta(selectedSector1)?.tierValue || 0) +
-                              (getSectorMeta(selectedSector2)?.tierValue || 0)
-                          )}
-                        </span>
-                      )}
+                      {(() => {
+                        const secNum = details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
+                        const r1Count = secNum === 1 ? 1 : 2;
+                        const r2Count = secNum <= 2 ? 0 : secNum === 3 ? 1 : 2;
+                        const m1 = getSectorMeta(selectedSector1);
+                        const m2 = r2Count > 0 ? getSectorMeta(selectedSector2) : null;
+                        const parts = [];
+                        if (m1) parts.push(r1Count > 1 ? `${r1Count}x ${m1.code} (${m1.tier})` : `${m1.code} (${m1.tier})`);
+                        if (m2) parts.push(r2Count > 1 ? `${r2Count}x ${m2.code} (${m2.tier})` : `${m2.code} (${m2.tier})`);
+                        const totalVal = (m1 ? m1.tierValue * r1Count : 0) + (m2 ? m2.tierValue * r2Count : 0);
+                        if (parts.length === 0) return null;
+                        return (
+                          <span className="text-[9px] font-mono text-[#00E5FF] font-semibold">
+                            {parts.join(' + ')} • {formatCurrency(totalVal)}
+                          </span>
+                        );
+                      })()}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2 h-[36px]">
                       <select
                         id="sector-route-select-1"
                         aria-label="Route 1"
                         value={selectedSector1}
                         onChange={(e) => {
-                          setSelectedSector1(e.target.value);
-                          if (e.target.value) {
+                          const nextVal = e.target.value;
+                          setSelectedSector1(nextVal);
+                          if (!nextVal) {
+                            setSelectedSector2('');
+                          } else {
                             setRosterStatus('SALE');
                             setSectorsRailKey((k) => k + 1);
                           }
                         }}
-                        className="w-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 py-1.5 text-xs font-mono text-white outline-none transition-colors"
+                        className="w-full h-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 text-xs font-mono text-white outline-none transition-colors"
                       >
                         <option value="" className="bg-[#0F172A] text-gray-300">
                           Select Route
@@ -2339,7 +2522,12 @@
                       <select
                         id="sector-route-select-2"
                         aria-label="Route 2"
-                        value={selectedSector2}
+                        disabled={!selectedSector1 || details === '1 Sector' || details === '2 Sectors'}
+                        value={
+                          selectedSector1 && details !== '1 Sector' && details !== '2 Sectors'
+                            ? selectedSector2
+                            : ''
+                        }
                         onChange={(e) => {
                           setSelectedSector2(e.target.value);
                           if (e.target.value) {
@@ -2347,10 +2535,14 @@
                             setSectorsRailKey((k) => k + 1);
                           }
                         }}
-                        className="w-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 py-1.5 text-xs font-mono text-white outline-none transition-colors"
+                        className="w-full h-full bg-[#030712]/70 border border-white/25 focus:border-white disabled:opacity-35 disabled:pointer-events-none rounded-lg px-2 text-xs font-mono text-white outline-none transition-colors"
                       >
                         <option value="" className="bg-[#0F172A] text-gray-300">
-                          Select Route
+                          {!selectedSector1
+                            ? 'Pick Route 1 first'
+                            : details === '1 Sector' || details === '2 Sectors'
+                            ? '3+ Sectors only'
+                            : 'Select Route'}
                         </option>
                         {AMS_SECTOR_ROUTES.map((route) => {
                           const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
@@ -2369,7 +2561,10 @@
                   </div>
                 </div>
 
-                <div className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2">
+                <div
+                  style={isEposCardActive ? { backgroundColor: '#060B18' } : undefined}
+                  className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2 transition-colors duration-300"
+                >
                   <div className="absolute inset-0 flex pointer-events-none z-30">
                     <CardNeonRail
                       color="#00FF87"
@@ -2388,19 +2583,20 @@
                       ref={fileInputRef}
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       onChange={handleScanReceipt}
                       className="hidden"
                     />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isScanning}
-                      className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#00E5FF]/10 hover:bg-[#00E5FF]/20 border border-[#00E5FF]/35 text-[#00E5FF] text-[9px] font-mono uppercase tracking-wider transition-all active:scale-95 disabled:opacity-50"
-                    >
-                      <IconCamera size={11} className={isScanning ? 'animate-pulse' : ''} />
-                      <span>{isScanning ? 'Scanning...' : 'Scan Tickets / Upload Photo'}</span>
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isScanning}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#00E5FF]/10 hover:bg-[#00E5FF]/20 border border-[#00E5FF]/35 text-[#00E5FF] text-[9px] font-mono uppercase tracking-wider transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        <IconCamera size={11} className={isScanning ? 'animate-pulse' : ''} />
+                        <span>{isScanning ? 'Scanning...' : 'Photo Gallery'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {scanStatus && (
@@ -2509,7 +2705,7 @@
                           onBlur={formatDecimalOnBlur(box.setter)}
                           onKeyDown={(e) => handleEposKeyDown(e, box.next)}
                           placeholder="0.00"
-                          className="w-full bg-[#030712]/50 border border-[#10B981]/40 focus:border-[#00FF87] disabled:opacity-35 rounded-md px-2.5 py-1.5 outline-none text-base font-bold input-glow-green font-numbers input-clean transition-all shadow-[0_0_8px_rgba(16,185,129,0.15)] focus:shadow-[0_0_12px_rgba(0,255,135,0.3)]"
+                          className="w-full h-[36px] bg-[#030712]/50 border border-[#10B981]/40 focus:border-[#00FF87] disabled:opacity-35 rounded-lg px-2.5 outline-none text-sm font-bold input-glow-green font-numbers input-clean transition-all shadow-[0_0_8px_rgba(16,185,129,0.15)] focus:shadow-[0_0_12px_rgba(0,255,135,0.3)] flex items-center"
                           autoFocus={index === 0}
                         />
                         {box.val && (
@@ -2535,7 +2731,7 @@
                     ))}
                   </div>
 
-                  <div className="relative z-20 px-3 py-2 bg-[#10B981]/10 rounded-lg border border-[#10B981]/30 flex items-center justify-between">
+                  <div className="relative z-20 px-3 h-[36px] bg-[#10B981]/10 rounded-lg border border-[#10B981]/30 flex items-center justify-between">
                     <span className="text-[10px] text-[#00FF87]/85 uppercase font-mono font-semibold">
                       Total Sales
                     </span>
@@ -2545,7 +2741,10 @@
                   </div>
                 </div>
 
-                <div className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2">
+                <div
+                  style={isCommissionCardActive && crewCountSelection ? { backgroundColor: '#060B18' } : undefined}
+                  className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2 transition-colors duration-300"
+                >
                   <div className="absolute inset-0 flex pointer-events-none z-30">
                     <CardNeonRail
                       color="#FF6A00"
@@ -2563,7 +2762,7 @@
                     <div
                       role="group"
                       aria-label="Crew count"
-                      className="inline-flex rounded-md bg-[#030712]/70 border border-[#FF6A00]/45 p-0.5"
+                      className="inline-flex items-center gap-1"
                     >
                       <button
                         type="button"
@@ -2573,10 +2772,10 @@
                           setCommissionActivated(true);
                           setCommissionRailKey((k) => k + 1);
                         }}
-                        className={`px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider transition-all disabled:opacity-35 ${
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
                           crewCountSelection === '4'
-                            ? 'bg-[#FF6A00]/20 text-[#FF6A00] border border-[#FF6A00]/60 font-bold shadow-[0_0_8px_rgba(255,106,0,0.3)]'
-                            : 'text-[#FF6A00]/55 hover:text-[#FF6A00] border border-transparent'
+                            ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
+                            : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
                         }`}
                       >
                         4 Crew
@@ -2589,10 +2788,10 @@
                           setCommissionActivated(true);
                           setCommissionRailKey((k) => k + 1);
                         }}
-                        className={`px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider transition-all disabled:opacity-35 ${
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
                           crewCountSelection === '5'
-                            ? 'bg-[#FF6A00]/20 text-[#FF6A00] border border-[#FF6A00]/60 font-bold shadow-[0_0_8px_rgba(255,106,0,0.3)]'
-                            : 'text-[#FF6A00]/55 hover:text-[#FF6A00] border border-transparent'
+                            ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
+                            : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
                         }`}
                       >
                         5 Crew
@@ -2647,22 +2846,54 @@
                     </div>
                   </div>
 
-                  <div className="relative z-20 grid grid-cols-2 gap-2 items-stretch">
-                    <div className="bg-[#00E5FF]/10 px-2.5 py-1.5 rounded-lg border border-[#00E5FF]/40 flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] text-[#38F2FF] font-mono uppercase font-semibold whitespace-nowrap">
+                  <div
+                    className={`relative z-20 grid grid-cols-2 gap-2 h-[36px] transition-opacity duration-200 ${
+                      !crewCountSelection ? 'opacity-35 grayscale pointer-events-none' : 'opacity-100'
+                    }`}
+                  >
+                    <div
+                      className={`h-full px-2.5 rounded-lg border flex items-center justify-between gap-1.5 ${
+                        crewCountSelection
+                          ? 'bg-[#00E5FF]/10 border-[#00E5FF]/40'
+                          : 'bg-[#030712]/60 border-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`text-[10px] font-mono uppercase font-semibold whitespace-nowrap ${
+                          crewCountSelection ? 'text-[#38F2FF]' : 'text-gray-400'
+                        }`}
+                      >
                         Gross ({grossRatePercent}%)
                       </span>
-                      <span className="text-sm font-bold text-[#38F2FF] text-glow-blue font-numbers leading-tight whitespace-nowrap">
-                        {formatCurrency(currentGross)}
+                      <span
+                        className={`text-xs font-bold font-numbers leading-none whitespace-nowrap ${
+                          crewCountSelection ? 'text-[#38F2FF] text-glow-blue' : 'text-gray-400'
+                        }`}
+                      >
+                        {crewCountSelection ? formatCurrency(currentGross) : '—'}
                       </span>
                     </div>
 
-                    <div className="bg-[#FF6A00]/10 px-2.5 py-1.5 rounded-lg border border-[#FF6A00]/30 flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] text-[#FB923C] font-mono uppercase font-semibold whitespace-nowrap">
+                    <div
+                      className={`h-full px-2.5 rounded-lg border flex items-center justify-between gap-1.5 ${
+                        crewCountSelection
+                          ? 'bg-[#FF6A00]/10 border-[#FF6A00]/30'
+                          : 'bg-[#030712]/60 border-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`text-[10px] font-mono uppercase font-semibold whitespace-nowrap ${
+                          crewCountSelection ? 'text-[#FB923C]' : 'text-gray-400'
+                        }`}
+                      >
                         Net ({currentRatePercent.toFixed(2)}%)
                       </span>
-                      <span className="text-sm font-bold text-[#FB923C] font-numbers leading-tight whitespace-nowrap">
-                        {formatCurrency(currentNet)}
+                      <span
+                        className={`text-xs font-bold font-numbers leading-none whitespace-nowrap ${
+                          crewCountSelection ? 'text-[#FB923C]' : 'text-gray-400'
+                        }`}
+                      >
+                        {crewCountSelection ? formatCurrency(currentNet) : '—'}
                       </span>
                     </div>
                   </div>
@@ -2682,14 +2913,14 @@
                     </span>
                   </div>
 
-                  <div className="relative z-20 grid grid-cols-4 gap-1.5 w-full">
+                  <div className="relative z-20 grid grid-cols-4 gap-1.5 w-full h-[36px]">
                     {directNonSaleButtons.map((btn) => (
                       <button
                         key={btn.label}
                         type="button"
                         disabled={isSubmitting || hasAnyNonZeroEpos}
                         onClick={() => handleDirectNonSaleSave(btn.recordValue)}
-                        className="border border-purple-400/35 hover:border-purple-300 bg-purple-500/10 hover:bg-purple-500/20 text-purple-200 hover:text-white text-[9px] font-bold uppercase tracking-wider py-2 rounded-lg transition-all active:scale-[0.98] disabled:opacity-25 disabled:pointer-events-none flex items-center justify-center text-center leading-tight px-1"
+                        className="h-full border border-purple-400/35 hover:border-purple-300 bg-purple-500/10 hover:bg-purple-500/20 text-purple-200 hover:text-white text-[9px] font-bold uppercase tracking-wider rounded-lg transition-all active:scale-[0.98] disabled:opacity-25 disabled:pointer-events-none flex items-center justify-center text-center leading-tight px-1"
                       >
                         {btn.label}
                       </button>
@@ -2699,7 +2930,7 @@
                   <button
                     type="submit"
                     disabled={isSubmitting || !canSaveEntry}
-                    className={`relative z-20 w-full border text-xs font-bold uppercase tracking-widest py-2.5 rounded-lg transition-all active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2 ${
+                    className={`relative z-20 w-full h-[36px] border text-xs font-bold uppercase tracking-widest rounded-lg transition-all active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2 ${
                       editingId
                         ? 'bg-[#FF6A00]/20 hover:bg-[#FF6A00]/30 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_15px_rgba(255,106,0,0.25)]'
                         : allCardsActivated
@@ -2750,6 +2981,26 @@
                     <span className="text-[10px] font-mono uppercase text-[#00E5FF]/50">
                       {stats.totalEntries} Sale Day{stats.totalEntries === 1 ? '' : 's'}
                     </span>
+                    <input
+                      ref={csvInputRef}
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={handleImportCsv}
+                      className="hidden"
+                    />
+                    {csvImportStatus && (
+                      <span className="text-[10px] font-mono uppercase text-[#00FF87]">
+                        {csvImportStatus}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => csvInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00FF87]/10 hover:bg-[#00FF87]/20 border border-[#00FF87]/35 text-[#00FF87] text-[10px] font-mono uppercase tracking-wider transition-all"
+                    >
+                      <IconUpload size={12} />
+                      <span>Import CSV</span>
+                    </button>
                     <button
                       type="button"
                       onClick={handleExportCsv}
@@ -2759,30 +3010,6 @@
                       <IconDownload size={12} />
                       <span>Export CSV</span>
                     </button>
-                  </div>
-                </div>
-
-                <div className="panel-bg rounded-xl px-4 py-2.5 sm:py-3 flex flex-col items-center justify-center relative">
-                  <div className="absolute top-0 right-0 w-1 h-full bg-[#FF6A00] shadow-[0_0_10px_#FF6A00]" />
-
-                  <h2 className="absolute top-2.5 left-3.5 text-[11px] uppercase tracking-widest text-[#FF6A00] font-semibold flex items-center gap-1.5">
-                    <IconStackedCoins size={14} className="shrink-0 text-[#FF6A00]" />
-                    <span>Net Commission</span>
-                  </h2>
-
-                  <div className="mt-1 w-full">
-                    <SciFiRing
-                      color="#FF6A00"
-                      size={104}
-                      triggerValue={stats.totalNet}
-                      currentNet={stats.totalNet}
-                      monthlyTarget={monthlyTarget}
-                      onTargetChange={setMonthlyTarget}
-                    >
-                      <span className="text-lg font-bold text-[#FF6A00] text-glow-orange font-numbers">
-                        {formatCurrency(stats.totalNet)}
-                      </span>
-                    </SciFiRing>
                   </div>
                 </div>
 
@@ -2832,45 +3059,63 @@
                         </p>
                       </div>
                     ) : (
-                      <table className="w-full text-center border-collapse table-fixed">
+                      <table className="w-full text-left border-collapse table-fixed">
                         <thead className="sticky top-0 bg-[#0F172A] z-10">
                           <tr className="border-b border-[#00E5FF]/20">
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#00E5FF]/50 font-normal w-[12%] text-center">
-                              Date
+                            <th className="py-2 pl-1 pr-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[13%] text-left">
+                              Day
                             </th>
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#00E5FF]/50 font-normal w-[19%] text-center">
-                              Sectors / Crew
+                            <th className="py-2 px-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[39%] text-left">
+                              Duty / Route
                             </th>
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#00E5FF]/70 font-normal w-[17%] text-center">
-                              Sector / Tier
-                            </th>
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#00FF87]/80 font-normal w-[16%] text-center">
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00FF87]/80 font-normal w-[17%] text-right">
                               Sales
                             </th>
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#00E5FF]/50 font-normal w-[15%] text-center">
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[14%] text-right">
                               Gross
                             </th>
-                            <th className="py-2 px-0.5 font-mono text-[8px] sm:text-[10px] uppercase text-[#FF6A00]/70 font-normal w-[16%] text-center">
+                            <th className="py-2 pl-1 pr-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#FF6A00]/80 font-normal w-[17%] text-right">
                               Net
                             </th>
-                            <th className="py-2 text-center w-[5%]" />
+                            <th className="py-2 text-center w-[6%]" />
                           </tr>
                         </thead>
                         <tbody>
                           {selectedMonthRecords.map((item, idx) => {
-                            let detailColor = 'text-[#00E5FF] border-[#00E5FF]/30';
-                            if (item.details?.toLowerCase().includes('sector'))
-                              detailColor = 'text-purple-400 border-purple-400/30';
-                            if (item.details === 'Day OFF') detailColor = 'text-gray-400 border-gray-400/30';
-                            if (item.details === 'Annual Leave') detailColor = 'text-gray-500 border-gray-500/30';
-                            if (item.details === 'Early STBY' || item.details === 'STBY')
-                              detailColor = 'text-emerald-400 border-emerald-400/30';
-                            if (item.details === 'ADTY') detailColor = 'text-amber-300 border-amber-300/30';
+                            const isSaleDay =
+                              (!item.rosterStatus || item.rosterStatus === 'SALE') &&
+                              (Number(item.sales) > 0 || (item.details || '').toLowerCase().includes('sector'));
 
-                            const displayDate =
+                            let statusBadgeStyle = 'text-[#00E5FF] border-[#00E5FF]/35 bg-[#00E5FF]/10';
+                            if (isSaleDay) {
+                              statusBadgeStyle = 'text-purple-300 border-purple-400/35 bg-purple-500/10';
+                            } else if (item.details === 'Day OFF') {
+                              statusBadgeStyle = 'text-gray-300 border-gray-500/35 bg-gray-500/10';
+                            } else if (item.details === 'Annual Leave') {
+                              statusBadgeStyle = 'text-gray-400 border-gray-600/35 bg-gray-600/10';
+                            } else if (item.details === 'Early STBY' || item.details === 'STBY') {
+                              statusBadgeStyle = 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10';
+                            } else if (item.details === 'ADTY') {
+                              statusBadgeStyle = 'text-amber-300 border-amber-400/35 bg-amber-500/10';
+                            }
+
+                            const dayNumber =
                               item.dateStr && item.dateStr.includes('-')
-                                ? item.dateStr.split('-').slice(1).reverse().join('/')
+                                ? item.dateStr.split('-')[2]
                                 : item.dateStr;
+
+                            const primaryLabel = isSaleDay
+                              ? item.sectorCode || item.details || '2 Sectors'
+                              : item.details || item.rosterStatus || 'Duty';
+
+                            const secondarySubline = isSaleDay
+                              ? [
+                                  item.sectorCode ? (item.details || '2 Sectors') : null,
+                                  item.cc5OnBoard ? '5 Crew' : null
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                              : '';
 
                             const isBeingEdited = editingId === item.id;
                             const showUndoAfterRow =
@@ -2889,11 +3134,7 @@
                                     <td colSpan={6} className="py-1.5 px-2">
                                       <div className="flex items-center justify-between gap-2 bg-[#0F172A] border border-[#00E5FF]/40 px-3 py-1.5 rounded-lg shadow-[0_0_16px_rgba(0,229,255,0.18)]">
                                         <span className="text-[11px] font-mono text-[#00E5FF]/90">
-                                          Record deleted (
-                                          {deletedToast.record.dateStr && deletedToast.record.dateStr.includes('-')
-                                            ? deletedToast.record.dateStr.split('-').slice(1).reverse().join('/')
-                                            : deletedToast.record.dateStr}
-                                          )
+                                          Record deleted (Day {deletedToast.record.dateStr?.split('-')[2] || deletedToast.record.dateStr})
                                         </span>
                                         <button
                                           type="button"
@@ -2909,54 +3150,40 @@
 
                                 <tr
                                   onClick={() => handleSelectRecordForEdit(item)}
-                                  className={`table-divider h-[42px] cursor-pointer transition-colors group ${
+                                  className={`table-divider h-[44px] cursor-pointer transition-colors group ${
                                     isBeingEdited ? 'bg-[#FF6A00]/15' : 'hover:bg-[#00E5FF]/5'
                                   }`}
                                 >
-                                  <td className="py-2 px-0.5 text-[#00E5FF]/80 text-[10px] sm:text-xs font-numbers whitespace-nowrap text-center">
-                                    {displayDate}
+                                  <td className="py-2 pl-1 pr-1 text-[#00E5FF] font-bold text-xs font-numbers whitespace-nowrap text-left">
+                                    {dayNumber}
                                   </td>
-                                  <td className="py-1.5 px-0.5 text-center">
-                                    <div className="flex flex-col items-center justify-center leading-tight gap-0.5">
+                                  <td className="py-1.5 px-1.5 text-left">
+                                    <div className="flex flex-col items-start justify-center leading-tight gap-0.5 min-w-0">
                                       <span
-                                        className={`text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded border ${detailColor} whitespace-nowrap uppercase tracking-wider font-semibold inline-block leading-none`}
+                                        className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded border ${statusBadgeStyle} uppercase tracking-wider font-semibold inline-block leading-none truncate max-w-full`}
                                       >
-                                        {item.details || '2 Sectors'}
+                                        {primaryLabel}
                                       </span>
-                                      {item.cc5OnBoard && (
-                                        <span className="text-[8px] sm:text-[9px] text-purple-400 whitespace-nowrap uppercase tracking-wider font-semibold leading-none">
-                                          5 Crew
+                                      {secondarySubline && (
+                                        <span className="text-[9px] font-mono text-[#00E5FF]/60 leading-none truncate max-w-full">
+                                          {secondarySubline}
                                         </span>
                                       )}
                                     </div>
                                   </td>
-                                  <td className="py-1.5 px-0.5 text-center">
-                                    {item.sectorCode ? (
-                                      <div className="flex flex-col items-center justify-center leading-tight gap-0.5">
-                                        <span className="text-[9px] sm:text-[10px] font-mono font-bold text-[#00E5FF] whitespace-nowrap">
-                                          {item.sectorCode}
-                                        </span>
-                                        <span className="text-[8px] sm:text-[9px] font-numbers text-[#00E5FF]/70 whitespace-nowrap">
-                                          {item.distanceTier ? `${item.distanceTier} (${formatCurrency(item.tierValue || 0)})` : formatCurrency(item.tierValue || 0)}
-                                        </span>
-                                      </div>
-                                    ) : (
-                                      <span className="text-[10px] sm:text-xs font-numbers text-[#00E5FF]/40">-</span>
-                                    )}
+                                  <td className="py-2 px-1 text-[#00FF87] text-[10px] sm:text-xs font-numbers text-right whitespace-nowrap">
+                                    {item.sales > 0 ? formatCurrency(item.sales) : '—'}
                                   </td>
-                                  <td className="py-2 px-0.5 text-[#00FF87] text-[10px] sm:text-xs font-numbers text-center whitespace-nowrap">
-                                    {item.sales > 0 ? formatCurrency(item.sales) : '-'}
+                                  <td className="py-2 px-1 text-[#00E5FF]/75 text-[10px] sm:text-xs font-numbers text-right whitespace-nowrap">
+                                    {item.gross > 0 ? formatCurrency(item.gross) : '—'}
                                   </td>
-                                  <td className="py-2 px-0.5 text-[#00E5FF]/75 text-[10px] sm:text-xs font-numbers text-center whitespace-nowrap">
-                                    {item.gross > 0 ? formatCurrency(item.gross) : '-'}
-                                  </td>
-                                  <td className="py-2 px-0.5 text-[#FF6A00] font-bold text-[11px] sm:text-sm text-center font-numbers whitespace-nowrap">
-                                    {item.net > 0 ? formatCurrency(item.net) : '-'}
+                                  <td className="py-2 pl-1 pr-1.5 text-[#FF6A00] font-bold text-xs sm:text-sm text-right font-numbers whitespace-nowrap">
+                                    {item.net > 0 ? formatCurrency(item.net) : '—'}
                                   </td>
                                   <td className="py-2 text-center">
                                     <button
                                       onClick={(e) => handleDelete(e, item, idx)}
-                                      className="text-red-500/60 hover:text-red-400 transition-colors opacity-80 sm:opacity-0 sm:group-hover:opacity-100 p-1 inline-flex items-center justify-center w-full"
+                                      className="text-red-500/60 hover:text-red-400 transition-colors opacity-80 sm:opacity-0 sm:group-hover:opacity-100 p-1 inline-flex items-center justify-center"
                                       title="Delete"
                                     >
                                       <IconTrash size={13} />
@@ -2969,11 +3196,7 @@
                                     <td colSpan={6} className="py-1.5 px-2">
                                       <div className="flex items-center justify-between gap-2 bg-[#0F172A] border border-[#00E5FF]/40 px-3 py-1.5 rounded-lg shadow-[0_0_16px_rgba(0,229,255,0.18)]">
                                         <span className="text-[11px] font-mono text-[#00E5FF]/90">
-                                          Record deleted (
-                                          {deletedToast.record.dateStr && deletedToast.record.dateStr.includes('-')
-                                            ? deletedToast.record.dateStr.split('-').slice(1).reverse().join('/')
-                                            : deletedToast.record.dateStr}
-                                          )
+                                          Record deleted (Day {deletedToast.record.dateStr?.split('-')[2] || deletedToast.record.dateStr})
                                         </span>
                                         <button
                                           type="button"
@@ -2995,7 +3218,20 @@
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+                <div className="panel-bg rounded-xl px-3.5 py-2.5 relative overflow-hidden">
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#FF6A00] shadow-[0_0_10px_#FF6A00] pointer-events-none"
+                  />
+                  <HorizontalNetProgress
+                    color="#FF6A00"
+                    currentNet={stats.totalNet}
+                    monthlyTarget={monthlyTarget}
+                    onTargetChange={setMonthlyTarget}
+                  />
+                </div>
+
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
                   <div className="panel-bg rounded-xl p-3 relative overflow-hidden border-l-2 border-[#00E5FF]/50">
                     <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-[#00E5FF]/65 mb-1">
                       <IconTotalLayers size={13} className="shrink-0 text-[#00E5FF]/75" />
@@ -3071,7 +3307,7 @@
                           onClick={() => setActiveMobilePage(0)}
                           className="px-2.5 py-1 rounded-lg bg-[#030712]/70 border border-[#00E5FF]/35 text-[10px] font-mono uppercase tracking-wider text-[#00E5FF] hover:border-[#00E5FF]"
                         >
-                          Back to Entry
+                          Back to Home
                         </button>
                       ) : (
                         <span className="px-2.5 py-1 rounded-lg bg-[#FF6A00]/15 border border-[#FF6A00]/40 text-[10px] font-mono uppercase tracking-wider text-[#FF6A00]">
@@ -3125,6 +3361,32 @@
                             placeholder="Or your nickname in the base =)"
                             className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
                           />
+                        </div>
+
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 flex flex-col gap-1">
+                          <label
+                            htmlFor="profile-role"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
+                          >
+                            Role <span className="text-[#FF6A00]">*</span>
+                          </label>
+                          <select
+                            id="profile-role"
+                            required
+                            value={profileData.role}
+                            onChange={(e) => {
+                              setProfileData((prev) => ({ ...prev, role: e.target.value }));
+                              if (profileSavedNotice) setProfileSavedNotice('');
+                            }}
+                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                          >
+                            <option value="" disabled className="bg-[#0F172A] text-gray-400">
+                              Select Role
+                            </option>
+                            <option value="FA" className="bg-[#0F172A] text-white">FA</option>
+                            <option value="UPRANKER" className="bg-[#0F172A] text-white">UPRANKER</option>
+                            <option value="CM" className="bg-[#0F172A] text-white">CM</option>
+                          </select>
                         </div>
 
                         <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
@@ -3207,7 +3469,7 @@
                               : 'text-[#00E5FF]/55'
                           }`}
                         >
-                          {profileSavedNotice || '* Crew ID and First Name are mandatory'}
+                          {profileSavedNotice || '* Crew ID, First Name, and Role are mandatory'}
                         </span>
                       </div>
                     </form>
@@ -3228,86 +3490,150 @@
                         <IconNavBell size={15} className="text-amber-300" />
                         <span>Notifications &amp; Updates</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveMobilePage(0)}
-                        className="px-2.5 py-1 rounded-lg bg-[#030712]/70 border border-[#00E5FF]/35 text-[10px] font-mono uppercase tracking-wider text-[#00E5FF] hover:border-[#00E5FF]"
-                      >
-                        Back to Entry
-                      </button>
                     </div>
 
-                    <form onSubmit={handlePublishNotification} className="bg-[#030712]/55 border border-amber-400/25 rounded-lg p-3 mb-3 flex flex-col gap-2 text-xs font-mono">
-                      <div className="text-[10px] uppercase tracking-wider text-amber-300/85 font-semibold">
-                        Post In-App Update / Notification
-                      </div>
-                      <input
-                        type="text"
-                        value={notifTitleDraft}
-                        onChange={(e) => setNotifTitleDraft(e.target.value)}
-                        placeholder="Update title (e.g. New Sectors Added)"
-                        className="bg-[#0F172A] border border-[#00E5FF]/25 focus:border-amber-400 rounded-md px-2.5 py-1.5 text-xs text-white outline-none"
-                      />
-                      <textarea
-                        rows={2}
-                        required
-                        value={notifBodyDraft}
-                        onChange={(e) => setNotifBodyDraft(e.target.value)}
-                        placeholder="Write notification message for crew users..."
-                        className="bg-[#0F172A] border border-[#00E5FF]/25 focus:border-amber-400 rounded-md px-2.5 py-1.5 text-xs text-white outline-none resize-none"
-                      />
-                      <div className="flex justify-end">
-                        <button
-                          type="submit"
-                          className="px-3.5 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400 text-amber-300 text-[10px] font-bold uppercase tracking-widest transition-all active:scale-95"
-                        >
-                          Send Notification
-                        </button>
-                      </div>
-                    </form>
+                    {isNotificationSenderAllowed && (
+                      <form onSubmit={handlePublishNotification} className="bg-[#030712]/55 border border-amber-400/25 rounded-lg p-3 mb-3 flex flex-col gap-2 text-xs font-mono">
+                        <div className="text-[10px] uppercase tracking-wider text-amber-300/85 font-semibold">
+                          Post In-App Update / Notification
+                        </div>
+                        <input
+                          type="text"
+                          value={notifTitleDraft}
+                          onChange={(e) => setNotifTitleDraft(e.target.value)}
+                          placeholder="Update title (e.g. New Sectors Added)"
+                          className="bg-[#0F172A] border border-[#00E5FF]/25 focus:border-amber-400 rounded-md px-2.5 py-1.5 text-xs text-white outline-none"
+                        />
+                        <textarea
+                          rows={2}
+                          required
+                          value={notifBodyDraft}
+                          onChange={(e) => setNotifBodyDraft(e.target.value)}
+                          placeholder="Write notification message for crew users..."
+                          className="bg-[#0F172A] border border-[#00E5FF]/25 focus:border-amber-400 rounded-md px-2.5 py-1.5 text-xs text-white outline-none resize-none"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            className="px-3.5 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400 text-amber-300 text-[10px] font-bold uppercase tracking-widest transition-all active:scale-95"
+                          >
+                            Send Notification
+                          </button>
+                        </div>
+                      </form>
+                    )}
 
-                    <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-0.5">
-                      {notifications.length === 0 ? (
-                        <div className="py-8 text-center text-xs font-mono uppercase text-[#00E5FF]/40">
-                          No notifications yet
+                    <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-0.5">
+                      {notifications.filter((n) => !n.read).length === 0 ? (
+                        <div className="py-6 text-center text-xs font-mono uppercase text-[#00E5FF]/40">
+                          No unread notifications
                         </div>
                       ) : (
-                        notifications.map((item) => {
-                          const dt = new Date(item.timestamp || Date.now());
-                          const dateLabel = dt.toLocaleDateString('en-GB', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric'
-                          });
-                          return (
-                            <div
-                              key={item.id}
-                              className="bg-[#030712]/60 border border-[#00E5FF]/20 rounded-lg p-3 flex items-start justify-between gap-3"
-                            >
-                              <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-mono font-bold text-amber-300">
-                                    {item.title}
-                                  </span>
-                                  <span className="text-[10px] font-numbers text-[#00E5FF]/55">
-                                    {dateLabel}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-gray-200 leading-relaxed whitespace-pre-line">
-                                  {item.message}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteNotification(item.id)}
-                                className="text-red-500/60 hover:text-red-400 p-1 transition-colors shrink-0"
-                                title="Dismiss notification"
+                        notifications
+                          .filter((n) => !n.read)
+                          .map((item) => {
+                            const dt = new Date(item.timestamp || Date.now());
+                            const dateLabel = dt.toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric'
+                            });
+                            return (
+                              <div
+                                key={item.id}
+                                className="bg-[#030712]/60 border border-amber-400/30 rounded-lg p-3 flex items-start justify-between gap-3"
                               >
-                                <IconTrash size={13} />
-                              </button>
-                            </div>
-                          );
-                        })
+                                <div className="flex flex-col gap-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-mono font-bold text-amber-300">
+                                      {item.title}
+                                    </span>
+                                    <span className="text-[10px] font-numbers text-[#00E5FF]/55">
+                                      {dateLabel}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-gray-200 leading-relaxed whitespace-pre-line">
+                                    {item.message}
+                                  </p>
+                                </div>
+                                {isNotificationSenderAllowed && (
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAcknowledgeNotification(item.id)}
+                                      className="px-2.5 py-1 rounded-lg bg-[#00FF87]/15 hover:bg-[#00FF87]/25 border border-[#00FF87]/50 text-[#00FF87] text-[9px] font-mono font-bold uppercase tracking-wider transition-all active:scale-95"
+                                    >
+                                      Acknowledge
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteNotification(item.id)}
+                                      className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/50 text-red-400 text-[9px] font-mono font-bold uppercase tracking-wider transition-all active:scale-95"
+                                    >
+                                      Dismiss
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="panel-bg rounded-xl p-4 relative overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#00E5FF] shadow-[0_0_10px_#00E5FF] pointer-events-none"
+                    />
+                    <div className="text-xs font-mono uppercase tracking-widest text-[#00E5FF]/80 font-semibold mb-2.5">
+                      Read Notifications
+                    </div>
+                    <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-0.5">
+                      {notifications.filter((n) => n.read).length === 0 ? (
+                        <div className="py-5 text-center text-xs font-mono uppercase text-[#00E5FF]/40">
+                          No read notifications yet
+                        </div>
+                      ) : (
+                        notifications
+                          .filter((n) => n.read)
+                          .map((item) => {
+                            const dt = new Date(item.timestamp || Date.now());
+                            const dateLabel = dt.toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric'
+                            });
+                            return (
+                              <div
+                                key={item.id}
+                                className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex items-start justify-between gap-3 opacity-85"
+                              >
+                                <div className="flex flex-col gap-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-mono font-semibold text-[#00E5FF]">
+                                      {item.title}
+                                    </span>
+                                    <span className="text-[10px] font-numbers text-[#00E5FF]/55">
+                                      {dateLabel}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">
+                                    {item.message}
+                                  </p>
+                                </div>
+                                {isNotificationSenderAllowed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteNotification(item.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/50 text-red-400 text-[9px] font-mono font-bold uppercase tracking-wider transition-all active:scale-95 shrink-0"
+                                  >
+                                    Dismiss
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })
                       )}
                     </div>
                   </div>
@@ -3333,10 +3659,10 @@
                     <button
                       type="button"
                       onClick={() => setIsFeedbackOpen(false)}
-                      className="text-gray-400 hover:text-white p-1"
+                      className="w-9 h-9 rounded-lg bg-[#030712]/70 border border-[#00E5FF]/25 hover:border-[#00FF87] text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-95"
                       aria-label="Close Feedback"
                     >
-                      <IconX size={14} />
+                      <IconX size={18} />
                     </button>
                   </div>
 
@@ -3346,12 +3672,23 @@
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor="feedback-message-input"
-                      className="text-[9px] uppercase tracking-wider text-[#00E5FF]/60"
-                    >
-                      Your Message
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="feedback-message-input"
+                        className="text-[9px] uppercase tracking-wider text-[#00E5FF]/60"
+                      >
+                        Your Message
+                      </label>
+                      {feedbackText.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setFeedbackText('')}
+                          className="text-[9px] uppercase tracking-wider text-red-400 hover:text-red-300 font-semibold transition-colors"
+                        >
+                          Clear message
+                        </button>
+                      )}
+                    </div>
                     <textarea
                       id="feedback-message-input"
                       rows={4}
@@ -3360,8 +3697,8 @@
                       placeholder="Write your feedback here..."
                       className="w-full bg-[#030712]/70 border border-[#00E5FF]/25 focus:border-[#00FF87] rounded-lg px-3 py-2 text-xs text-gray-200 outline-none resize-none"
                     />
-                    <div className="text-[10px] text-[#00E5FF]/50 text-right">
-                      Feedback sent on {formatCurrentFeedbackDate()}
+                    <div className="text-[10px] text-[#00E5FF]/50 text-right whitespace-pre-line">
+                      {`\n\nFeedback sent on ${formatCurrentFeedbackDate()}`}
                     </div>
                   </div>
 
