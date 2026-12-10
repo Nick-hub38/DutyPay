@@ -14,6 +14,7 @@
   <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap');
 
@@ -993,17 +994,22 @@
       const fallbackAmounts = [];
       const amountRegex = /(?:€|\bEUR\b)?\s*(\d{1,4}[.,]\d{2})(?:\s*(?:€|\bEUR\b))?/gi;
 
-      lines.forEach((line) => {
-        const matches = [...line.matchAll(amountRegex)];
+      lines.forEach((line, lineIdx) => {
+        const isCommissionableLine = /\bcommis+ionable\b\s*:?/i.test(line);
+        let matches = [...line.matchAll(amountRegex)];
+
+        // If "Commissionable" label is on its own line and amount is on the next line
+        if (isCommissionableLine && matches.length === 0 && lineIdx + 1 < lines.length) {
+          matches = [...lines[lineIdx + 1].matchAll(amountRegex)];
+        }
         if (!matches.length) return;
 
-        const isCommissionable = /\bcommissionable\b\s*:?/i.test(line);
         const isPriority = totalKeywords.test(line);
 
         matches.forEach((m) => {
           const normalized = parseFloat(m[1].replace(',', '.'));
           if (!Number.isNaN(normalized) && normalized > 0 && normalized < 50000) {
-            if (isCommissionable) {
+            if (isCommissionableLine) {
               commissionableAmounts.push(normalized);
             } else if (isPriority) {
               fallbackAmounts.push(normalized);
@@ -1155,7 +1161,8 @@
       const [isSubmitting, setIsSubmitting] = useState(false);
 
       const [details, setDetails] = useState('');
-      const [selectedSector, setSelectedSector] = useState('');
+      const [selectedSector1, setSelectedSector1] = useState('');
+      const [selectedSector2, setSelectedSector2] = useState('');
 
       const [isScanning, setIsScanning] = useState(false);
       const [scanStatus, setScanStatus] = useState('');
@@ -1535,6 +1542,34 @@
         );
       };
 
+      const preprocessReceiptImageForOcr = async (file) => {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const maxDim = 1800;
+          const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+          const w = Math.max(1, Math.round(bitmap.width * scale));
+          const h = Math.max(1, Math.round(bitmap.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(bitmap, 0, 0, w, h);
+
+          // High-contrast grayscale enhancement for thermal receipt text
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const contrasted = Math.min(255, Math.max(0, (lum - 128) * 1.45 + 128));
+            d[i] = d[i + 1] = d[i + 2] = contrasted;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          return canvas;
+        } catch (_) {
+          return file;
+        }
+      };
+
       const handleScanReceipt = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -1544,14 +1579,20 @@
 
         try {
           let extractedText = '';
+          const processedSource = await preprocessReceiptImageForOcr(file);
 
           if (typeof window !== 'undefined' && 'TextDetector' in window) {
-            const bitmap = await createImageBitmap(file);
-            const detector = new window.TextDetector();
-            const detected = await detector.detect(bitmap);
-            extractedText = detected.map((item) => item.rawValue).join('\n');
-          } else {
-            if (!window.Tesseract) {
+            try {
+              const detector = new window.TextDetector();
+              const detected = await detector.detect(processedSource);
+              extractedText = detected.map((item) => item.rawValue).join('\n');
+            } catch (_) {
+              extractedText = '';
+            }
+          }
+
+          if (!extractedText.trim()) {
+            if (!window.Tesseract && navigator.onLine) {
               await new Promise((resolve, reject) => {
                 const script = document.createElement('script');
                 script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
@@ -1561,7 +1602,7 @@
               });
             }
             if (window.Tesseract) {
-              const result = await window.Tesseract.recognize(file, 'eng');
+              const result = await window.Tesseract.recognize(processedSource, 'eng');
               extractedText = result?.data?.text || '';
             }
           }
@@ -1576,15 +1617,15 @@
             });
             setScanStatus('');
           } else {
-            setScanStatus('No amounts detected');
+            setScanStatus('No commissionable amounts detected');
           }
         } catch (err) {
           console.error('OCR Scan Error:', err);
-          setScanStatus('Scan unavailable offline');
+          setScanStatus('Offline OCR cache required (open once online)');
         } finally {
           setIsScanning(false);
           if (fileInputRef.current) fileInputRef.current.value = '';
-          setTimeout(() => setScanStatus(''), 3500);
+          setTimeout(() => setScanStatus(''), 4000);
         }
       };
 
@@ -1716,7 +1757,8 @@
 
       const buildFeedbackBody = () => {
         const dateStamp = formatCurrentFeedbackDate();
-        return `Hi!\n\n\nFeedback sent on ${dateStamp}`;
+        const message = (feedbackText || '').trim();
+        return message ? `${message}\n\nFeedback sent on ${dateStamp}` : `Feedback sent on ${dateStamp}`;
       };
 
       const handleOpenFeedback = () => {
@@ -1760,7 +1802,8 @@
         setEpos4('');
         setRosterStatus('SALE');
         setDetails('');
-        setSelectedSector('');
+        setSelectedSector1('');
+        setSelectedSector2('');
         setEditingId(null);
         setConfirmedDateStr(null);
         setEposConfirmed(false);
@@ -1774,7 +1817,14 @@
         setRosterStatus(item.rosterStatus || (item.sales > 0 ? 'SALE' : item.details || 'SALE'));
         const nextDetails = item.details && item.details.includes('Sector') ? item.details : '';
         setDetails(nextDetails);
-        setSelectedSector(item.sectorCode || '');
+        const existingCodes = Array.isArray(item.sectorCodes)
+          ? item.sectorCodes
+          : String(item.sectorCode || '')
+              .split(/\s*\+\s*/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+        setSelectedSector1(existingCodes[0] || '');
+        setSelectedSector2(existingCodes[1] || '');
         setCrewCountSelection(item.cc5OnBoard ? '5' : '4');
         if (item.bijzonderRate !== undefined) {
           setBijzonderPercent(String(item.bijzonderRate));
@@ -1839,7 +1889,12 @@
           const [year, month, day] = entryDate.split('-');
           const timestamp = new Date(year, month - 1, day).getTime();
 
-          const sectorMeta = isSaleDay ? getSectorMeta(selectedSector) : null;
+          const sectorMeta1 = isSaleDay ? getSectorMeta(selectedSector1) : null;
+          const sectorMeta2 = isSaleDay ? getSectorMeta(selectedSector2) : null;
+          const activeMetas = [sectorMeta1, sectorMeta2].filter(Boolean);
+          const combinedSectorCode = activeMetas.map((m) => m.code).join(' + ');
+          const combinedDistanceTier = activeMetas.map((m) => m.tier).join(' + ');
+          const combinedTierValue = activeMetas.reduce((acc, m) => acc + (Number(m.tierValue) || 0), 0);
 
           const recordPayload = {
             crewId: normalizeSixDigitCrewId(crewId),
@@ -1849,9 +1904,10 @@
             net,
             rosterStatus,
             details: isSaleDay ? details || '2 Sectors' : rosterStatus,
-            sectorCode: sectorMeta ? sectorMeta.code : '',
-            distanceTier: sectorMeta ? sectorMeta.tier : '',
-            tierValue: sectorMeta ? sectorMeta.tierValue : 0,
+            sectorCodes: activeMetas.map((m) => m.code),
+            sectorCode: combinedSectorCode,
+            distanceTier: combinedDistanceTier,
+            tierValue: combinedTierValue,
             epos1: isSaleDay ? Number(epos1) || 0 : 0,
             epos2: isSaleDay ? Number(epos2) || 0 : 0,
             epos3: isSaleDay ? Number(epos3) || 0 : 0,
@@ -1942,6 +1998,7 @@
             net: 0,
             rosterStatus: statusLabel,
             details: statusLabel,
+            sectorCodes: [],
             sectorCode: '',
             distanceTier: '',
             tierValue: 0,
@@ -2229,45 +2286,86 @@
                   <div className="relative z-20 mt-2 flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
                       <label
-                        htmlFor="sector-route-select"
+                        htmlFor="sector-route-select-1"
                         className="text-[9px] text-white/70 uppercase font-mono tracking-wider"
                       >
                         Route / Distance Tier
                       </label>
-                      {getSectorMeta(selectedSector) && (
+                      {(getSectorMeta(selectedSector1) || getSectorMeta(selectedSector2)) && (
                         <span className="text-[9px] font-mono text-[#00E5FF] font-semibold">
-                          {getSectorMeta(selectedSector).tier} • {formatCurrency(getSectorMeta(selectedSector).tierValue)}
+                          {[getSectorMeta(selectedSector1), getSectorMeta(selectedSector2)]
+                            .filter(Boolean)
+                            .map((m) => m.tier)
+                            .join(' + ')}{' '}
+                          •{' '}
+                          {formatCurrency(
+                            (getSectorMeta(selectedSector1)?.tierValue || 0) +
+                              (getSectorMeta(selectedSector2)?.tierValue || 0)
+                          )}
                         </span>
                       )}
                     </div>
-                    <select
-                      id="sector-route-select"
-                      value={selectedSector}
-                      onChange={(e) => {
-                        setSelectedSector(e.target.value);
-                        if (e.target.value) {
-                          setRosterStatus('SALE');
-                          setSectorsRailKey((k) => k + 1);
-                        }
-                      }}
-                      className="w-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none transition-colors"
-                    >
-                      <option value="" className="bg-[#0F172A] text-gray-300">
-                        Select sector (LGW, PMI, HRG)
-                      </option>
-                      {AMS_SECTOR_ROUTES.map((route) => {
-                        const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
-                        return (
-                          <option
-                            key={route.code}
-                            value={route.code}
-                            className="bg-[#0F172A] text-white"
-                          >
-                            {route.code} — {route.tier} ({formatCurrency(val)})
-                          </option>
-                        );
-                      })}
-                    </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        id="sector-route-select-1"
+                        aria-label="Route 1"
+                        value={selectedSector1}
+                        onChange={(e) => {
+                          setSelectedSector1(e.target.value);
+                          if (e.target.value) {
+                            setRosterStatus('SALE');
+                            setSectorsRailKey((k) => k + 1);
+                          }
+                        }}
+                        className="w-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 py-1.5 text-xs font-mono text-white outline-none transition-colors"
+                      >
+                        <option value="" className="bg-[#0F172A] text-gray-300">
+                          Select Route
+                        </option>
+                        {AMS_SECTOR_ROUTES.map((route) => {
+                          const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
+                          return (
+                            <option
+                              key={`r1-${route.code}`}
+                              value={route.code}
+                              className="bg-[#0F172A] text-white"
+                            >
+                              {route.code} — {route.tier} ({formatCurrency(val)})
+                            </option>
+                          );
+                        })}
+                      </select>
+
+                      <select
+                        id="sector-route-select-2"
+                        aria-label="Route 2"
+                        value={selectedSector2}
+                        onChange={(e) => {
+                          setSelectedSector2(e.target.value);
+                          if (e.target.value) {
+                            setRosterStatus('SALE');
+                            setSectorsRailKey((k) => k + 1);
+                          }
+                        }}
+                        className="w-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 py-1.5 text-xs font-mono text-white outline-none transition-colors"
+                      >
+                        <option value="" className="bg-[#0F172A] text-gray-300">
+                          Select Route
+                        </option>
+                        {AMS_SECTOR_ROUTES.map((route) => {
+                          const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
+                          return (
+                            <option
+                              key={`r2-${route.code}`}
+                              value={route.code}
+                              className="bg-[#0F172A] text-white"
+                            >
+                              {route.code} — {route.tier} ({formatCurrency(val)})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -2550,22 +2648,22 @@
                   </div>
 
                   <div className="relative z-20 grid grid-cols-2 gap-2 items-stretch">
-                    <div className="bg-[#030712]/40 px-2.5 py-2 rounded-lg border border-[#00E5FF]/15 flex flex-col justify-center">
-                      <div className="text-[9px] text-[#00E5FF]/70 font-mono uppercase">
+                    <div className="bg-[#00E5FF]/10 px-2.5 py-1.5 rounded-lg border border-[#00E5FF]/40 flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] text-[#38F2FF] font-mono uppercase font-semibold whitespace-nowrap">
                         Gross ({grossRatePercent}%)
-                      </div>
-                      <div className="text-sm font-semibold text-[#00E5FF] font-numbers leading-tight mt-0.5">
+                      </span>
+                      <span className="text-sm font-bold text-[#38F2FF] text-glow-blue font-numbers leading-tight whitespace-nowrap">
                         {formatCurrency(currentGross)}
-                      </div>
+                      </span>
                     </div>
 
-                    <div className="bg-[#FF6A00]/10 px-2.5 py-2 rounded-lg border border-[#FF6A00]/25 flex flex-col justify-center">
-                      <div className="text-[9px] text-[#FF6A00]/85 font-mono uppercase font-bold">
+                    <div className="bg-[#FF6A00]/10 px-2.5 py-1.5 rounded-lg border border-[#FF6A00]/30 flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] text-[#FB923C] font-mono uppercase font-semibold whitespace-nowrap">
                         Net ({currentRatePercent.toFixed(2)}%)
-                      </div>
-                      <div className="text-base font-bold text-[#FF6A00] text-glow-orange font-numbers leading-tight mt-0.5">
+                      </span>
+                      <span className="text-sm font-bold text-[#FB923C] font-numbers leading-tight whitespace-nowrap">
                         {formatCurrency(currentNet)}
-                      </div>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -3092,9 +3190,16 @@
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
+                      <div className="flex flex-col items-end gap-1 pt-1">
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-lg bg-[#00FF87]/20 hover:bg-[#00FF87]/30 border border-[#00FF87] text-[#00FF87] text-[10px] font-bold uppercase tracking-widest transition-all active:scale-95"
+                        >
+                          Save Profile
+                        </button>
+
                         <span
-                          className={`text-[10px] uppercase tracking-wider ${
+                          className={`min-h-[14px] text-[10px] uppercase tracking-wider text-right ${
                             profileSavedNotice === 'Profile saved'
                               ? 'text-[#00FF87] font-bold'
                               : profileSavedNotice
@@ -3104,13 +3209,6 @@
                         >
                           {profileSavedNotice || '* Crew ID and First Name are mandatory'}
                         </span>
-
-                        <button
-                          type="submit"
-                          className="px-4 py-2 rounded-lg bg-[#00FF87]/20 hover:bg-[#00FF87]/30 border border-[#00FF87] text-[#00FF87] text-[10px] font-bold uppercase tracking-widest transition-all active:scale-95"
-                        >
-                          Save Profile
-                        </button>
                       </div>
                     </form>
                   </div>
@@ -3247,8 +3345,24 @@
                     {buildFeedbackSubject()}
                   </div>
 
-                  <div className="bg-[#030712]/70 border border-[#00E5FF]/15 rounded-lg px-3 py-2.5 text-xs text-gray-200 whitespace-pre-line">
-                    {buildFeedbackBody()}
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="feedback-message-input"
+                      className="text-[9px] uppercase tracking-wider text-[#00E5FF]/60"
+                    >
+                      Your Message
+                    </label>
+                    <textarea
+                      id="feedback-message-input"
+                      rows={4}
+                      value={feedbackText}
+                      onChange={(e) => setFeedbackText(e.target.value)}
+                      placeholder="Write your feedback here..."
+                      className="w-full bg-[#030712]/70 border border-[#00E5FF]/25 focus:border-[#00FF87] rounded-lg px-3 py-2 text-xs text-gray-200 outline-none resize-none"
+                    />
+                    <div className="text-[10px] text-[#00E5FF]/50 text-right">
+                      Feedback sent on {formatCurrentFeedbackDate()}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
