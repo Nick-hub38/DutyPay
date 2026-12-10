@@ -495,29 +495,68 @@
       );
     };
 
-    const DISTANCE_TIER_VALUES = {
-      'Short': 10,
-      'Medium': 20,
-      'Long': 35,
-      'Extra Long': 50,
-      'Ultra Long': 70
+    const NOMINAL_SECTOR_RATE = {
+      FA: 15.08,
+      UPRANKER: 15.08,
+      CM: 22.84
+    };
+
+    const UPRANKER_CM_SECTOR_BONUS = 20.90;
+
+    const SECTOR_TIER_CONFIG = {
+      'Short': { label: 'S', range: '≤400 nm', multiplier: 0.8 },
+      'Medium': { label: 'M', range: '401–1000 nm', multiplier: 1.2 },
+      'Long': { label: 'L', range: '1001–1500 nm', multiplier: 1.5 },
+      'Extra Long': { label: 'XL', range: '1501–1900 nm', multiplier: 2.5 },
+      'Ultra Long': { label: 'UL', range: '≥1901 nm', multiplier: 3.0 }
     };
 
     const AMS_SECTOR_ROUTES = [
-      { code: 'LGW', tier: 'Short' },
-      { code: 'PMI', tier: 'Medium' },
-      { code: 'HRG', tier: 'Long' }
+      { code: 'SHORT', tier: 'Short', isTierPreset: true },
+      { code: 'MEDIUM', tier: 'Medium', isTierPreset: true },
+      { code: 'LONG', tier: 'Long', isTierPreset: true },
+      { code: 'EXTRA', tier: 'Extra Long', isTierPreset: true },
+      { code: 'ULTRA', tier: 'Ultra Long', isTierPreset: true }
     ];
 
-    const getSectorMeta = (code) => {
+    const getNominalRateForRole = (role) => {
+      const normalized = String(role || 'FA').toUpperCase();
+      return NOMINAL_SECTOR_RATE[normalized] ?? 15.08;
+    };
+
+    const getSingleSectorRate = (tier, role = 'FA', uprankerCmCapacity = false) => {
+      const cfg = SECTOR_TIER_CONFIG[tier];
+      if (!cfg) return 0;
+      const normalizedRole = String(role || 'FA').toUpperCase();
+      const baseRate = getNominalRateForRole(normalizedRole) * cfg.multiplier;
+      const cmAddon = normalizedRole === 'UPRANKER' && uprankerCmCapacity ? UPRANKER_CM_SECTOR_BONUS : 0;
+      return baseRate + cmAddon;
+    };
+
+    const getSectorMeta = (code, role = 'FA', uprankerCmCapacity = false) => {
       if (!code) return null;
-      const route = AMS_SECTOR_ROUTES.find((r) => r.code === code);
+      const route = AMS_SECTOR_ROUTES.find((r) => r.code === code) ||
+        (SECTOR_TIER_CONFIG[code] ? { code, tier: code, isTierPreset: true } : null);
       if (!route) return null;
-      const tierValue = DISTANCE_TIER_VALUES[route.tier] ?? 0;
+      const cfg = SECTOR_TIER_CONFIG[route.tier];
+      const tierValue = getSingleSectorRate(route.tier, role, uprankerCmCapacity);
       return {
         code: route.code,
+        displayCode: route.isTierPreset ? route.tier : route.code,
         tier: route.tier,
+        range: cfg ? cfg.range : '',
+        multiplier: cfg ? cfg.multiplier : 1,
         tierValue
+      };
+    };
+
+    const getBonusRatesForRole = (role = 'FA') => {
+      const normalizedRole = String(role || 'FA').toUpperCase();
+      const isCmRole = normalizedRole === 'CM';
+      return {
+        disruption: isCmRole ? 41.80 : 26.13,
+        dayOffWork: isCmRole ? 125.40 : 114.95,
+        nightStop: 41.80
       };
     };
 
@@ -1120,6 +1159,13 @@
       const [details, setDetails] = useState('');
       const [selectedSector1, setSelectedSector1] = useState('');
       const [selectedSector2, setSelectedSector2] = useState('');
+      const [uprankerCmCapacity, setUprankerCmCapacity] = useState(false);
+
+      const [bonusDisruption, setBonusDisruption] = useState(false);
+      const [bonusDayOff, setBonusDayOff] = useState(false);
+      const [bonusNightStop, setBonusNightStop] = useState(false);
+      const [bonusNoneSelected, setBonusNoneSelected] = useState(false);
+      const [bonusesRailKey, setBonusesRailKey] = useState(0);
 
       const [isScanning, setIsScanning] = useState(false);
       const [scanStatus, setScanStatus] = useState('');
@@ -1634,6 +1680,28 @@
         return currentGross * (currentRatePercent / 100);
       }, [currentGross, currentRatePercent]);
 
+      const activeBonusRates = useMemo(() => getBonusRatesForRole(profileData.role), [profileData.role]);
+
+      const sectorPayCalculated = useMemo(() => {
+        if (rosterStatus !== 'SALE' || !details || !selectedSector1) return 0;
+        const secNum =
+          details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
+        const r1Count = secNum === 1 ? 1 : 2;
+        const r2Count = secNum <= 2 ? 0 : secNum === 3 ? 1 : 2;
+        const m1 = getSectorMeta(selectedSector1, profileData.role, uprankerCmCapacity);
+        const m2 = r2Count > 0 ? getSectorMeta(selectedSector2, profileData.role, uprankerCmCapacity) : null;
+        const rawTotal = (m1 ? m1.tierValue * r1Count : 0) + (m2 ? m2.tierValue * r2Count : 0);
+        return Math.round(rawTotal * 100) / 100;
+      }, [rosterStatus, details, selectedSector1, selectedSector2, profileData.role, uprankerCmCapacity]);
+
+      const bonusesCalculated = useMemo(() => {
+        let sum = 0;
+        if (bonusDisruption) sum += activeBonusRates.disruption;
+        if (bonusDayOff) sum += activeBonusRates.dayOffWork;
+        if (bonusNightStop) sum += activeBonusRates.nightStop;
+        return Math.round(sum * 100) / 100;
+      }, [bonusDisruption, bonusDayOff, bonusNightStop, activeBonusRates]);
+
       const selectedMonthRecords = useMemo(() => {
         return commissions.filter((item) => {
           const parsed = parseDateStr(item.dateStr) || (item.timestamp ? new Date(item.timestamp) : null);
@@ -1651,12 +1719,29 @@
         const totalNet = saleDaysData.reduce((acc, curr) => acc + (Number(curr.net) || 0), 0);
         const totalSales = saleDaysData.reduce((acc, curr) => acc + (Number(curr.sales) || 0), 0);
         const totalGross = saleDaysData.reduce((acc, curr) => acc + (Number(curr.gross) || 0), 0);
+        const totalSectorPay = selectedMonthRecords.reduce(
+          (acc, curr) => acc + (Number(curr.sectorPay ?? curr.tierValue) || 0),
+          0
+        );
+        const totalBonuses = selectedMonthRecords.reduce(
+          (acc, curr) => acc + (Number(curr.bonusesGross) || 0),
+          0
+        );
         const workingSaleDays = saleDaysData.length;
 
         const avgGross = workingSaleDays > 0 ? totalGross / workingSaleDays : 0;
         const avgNet = workingSaleDays > 0 ? totalNet / workingSaleDays : 0;
 
-        return { totalNet, totalSales, totalGross, avgGross, avgNet, totalEntries: workingSaleDays };
+        return {
+          totalNet,
+          totalSales,
+          totalGross,
+          totalSectorPay,
+          totalBonuses,
+          avgGross,
+          avgNet,
+          totalEntries: workingSaleDays
+        };
       }, [selectedMonthRecords]);
 
       const handleExportCsv = () => {
@@ -1669,7 +1754,12 @@
           'Sectors',
           'Sector Code',
           'Distance Tier',
-          'Tier Value (EUR)',
+          'Sector Pay Gross (EUR)',
+          'Upranker CM Capacity',
+          'Disruption Payment',
+          'Work Into Day-Off',
+          'Night-Stop Allowance',
+          'Bonuses Gross (EUR)',
           'CC5 On Board',
           'ePos 1',
           'ePos 2',
@@ -1691,7 +1781,12 @@
               `"${r.details || '2 Sectors'}"`,
               `"${r.sectorCode || ''}"`,
               `"${r.distanceTier || ''}"`,
-              (Number(r.tierValue) || 0).toFixed(2),
+              (Number(r.sectorPay ?? r.tierValue) || 0).toFixed(2),
+              r.uprankerCmCapacity ? 'Yes' : 'No',
+              r.bonusDisruption ? 'Yes' : 'No',
+              r.bonusDayOff ? 'Yes' : 'No',
+              r.bonusNightStop ? 'Yes' : 'No',
+              (Number(r.bonusesGross) || 0).toFixed(2),
               r.cc5OnBoard ? 'Yes' : 'No',
               (Number(r.epos1) || 0).toFixed(2),
               (Number(r.epos2) || 0).toFixed(2),
@@ -1767,22 +1862,28 @@
             return idx !== -1 ? idx : fallback;
           };
 
+          const isNewSchema = headers.includes('sector pay gross (eur)') || headers.includes('bonuses gross (eur)');
           const iDate = colIdx('date', 0);
           const iRoster = colIdx('roster status', 1);
           const iSectors = colIdx('sectors', 2);
           const iSectorCode = colIdx('sector code', 3);
           const iDistTier = colIdx('distance tier', 4);
-          const iTierVal = colIdx('tier value (eur)', 5);
-          const iCc5 = colIdx('cc5 on board', 6);
-          const iEpos1 = colIdx('epos 1', 7);
-          const iEpos2 = colIdx('epos 2', 8);
-          const iEpos3 = colIdx('epos 3', 9);
-          const iEpos4 = colIdx('epos 4', 10);
-          const iSales = colIdx('total sales (eur)', 11);
-          const iGrossRate = colIdx('gross rate (%)', 12);
-          const iGross = colIdx('gross commission (eur)', 13);
-          const iBijzonder = colIdx('bijzonder (%)', 14);
-          const iNet = colIdx('net commission (eur)', 15);
+          const iTierVal = isNewSchema ? colIdx('sector pay gross (eur)', 5) : colIdx('tier value (eur)', 5);
+          const iUprankerCm = isNewSchema ? colIdx('upranker cm capacity', 6) : -1;
+          const iBonusDisruption = isNewSchema ? colIdx('disruption payment', 7) : -1;
+          const iBonusDayOff = isNewSchema ? colIdx('work into day-off', 8) : -1;
+          const iBonusNightStop = isNewSchema ? colIdx('night-stop allowance', 9) : -1;
+          const iBonusesGross = isNewSchema ? colIdx('bonuses gross (eur)', 10) : -1;
+          const iCc5 = colIdx('cc5 on board', isNewSchema ? 11 : 6);
+          const iEpos1 = colIdx('epos 1', isNewSchema ? 12 : 7);
+          const iEpos2 = colIdx('epos 2', isNewSchema ? 13 : 8);
+          const iEpos3 = colIdx('epos 3', isNewSchema ? 14 : 9);
+          const iEpos4 = colIdx('epos 4', isNewSchema ? 15 : 10);
+          const iSales = colIdx('total sales (eur)', isNewSchema ? 16 : 11);
+          const iGrossRate = colIdx('gross rate (%)', isNewSchema ? 17 : 12);
+          const iGross = colIdx('gross commission (eur)', isNewSchema ? 18 : 13);
+          const iBijzonder = colIdx('bijzonder (%)', isNewSchema ? 19 : 14);
+          const iNet = colIdx('net commission (eur)', isNewSchema ? 20 : 15);
 
           const importedRecords = [];
           for (let r = 1; r < lines.length; r++) {
@@ -1823,6 +1924,9 @@
               ? sectorCode.split(/\s*\+\s*/).map((s) => s.replace(/^\d+x\s*/i, '').trim()).filter(Boolean)
               : [];
 
+            const importedSectorPay = parseFloat(cols[iTierVal]) || 0;
+            const importedBonusesGross = iBonusesGross !== -1 ? (parseFloat(cols[iBonusesGross]) || 0) : 0;
+
             importedRecords.push({
               id: `imp-${Date.now()}-${r}-${Math.random().toString(36).slice(2, 6)}`,
               crewId: normalizeSixDigitCrewId(crewId),
@@ -1834,7 +1938,13 @@
               sectorCodes,
               sectorCode,
               distanceTier: cols[iDistTier] || '',
-              tierValue: parseFloat(cols[iTierVal]) || 0,
+              tierValue: importedSectorPay,
+              sectorPay: importedSectorPay,
+              uprankerCmCapacity: iUprankerCm !== -1 && String(cols[iUprankerCm] || '').toLowerCase() === 'yes',
+              bonusDisruption: iBonusDisruption !== -1 && String(cols[iBonusDisruption] || '').toLowerCase() === 'yes',
+              bonusDayOff: iBonusDayOff !== -1 && String(cols[iBonusDayOff] || '').toLowerCase() === 'yes',
+              bonusNightStop: iBonusNightStop !== -1 && String(cols[iBonusNightStop] || '').toLowerCase() === 'yes',
+              bonusesGross: importedBonusesGross,
               cc5OnBoard: cc5,
               epos1: e1,
               epos2: e2,
@@ -1935,6 +2045,11 @@
         setDetails('');
         setSelectedSector1('');
         setSelectedSector2('');
+        setUprankerCmCapacity(false);
+        setBonusDisruption(false);
+        setBonusDayOff(false);
+        setBonusNightStop(false);
+        setBonusNoneSelected(false);
         setEditingId(null);
         setConfirmedDateStr(null);
         setEposConfirmed(false);
@@ -1956,6 +2071,14 @@
               .filter(Boolean);
         setSelectedSector1(existingCodes[0] || '');
         setSelectedSector2(existingCodes[1] || '');
+        setUprankerCmCapacity(Boolean(item.uprankerCmCapacity));
+        setBonusDisruption(Boolean(item.bonusDisruption));
+        setBonusDayOff(Boolean(item.bonusDayOff));
+        setBonusNightStop(Boolean(item.bonusNightStop));
+        setBonusNoneSelected(Boolean(item.bonusNoneSelected));
+        if (item.bonusDisruption || item.bonusDayOff || item.bonusNightStop || item.bonusNoneSelected) {
+          setBonusesRailKey((k) => k + 1);
+        }
         setCrewCountSelection(item.cc5OnBoard ? '5' : '4');
         if (item.bijzonderRate !== undefined) {
           setBijzonderPercent(String(item.bijzonderRate));
@@ -1997,7 +2120,11 @@
         }
       };
 
-      const canSaveEntry = rosterStatus !== 'SALE' || totalSalesCalculated > 0;
+      const canSaveEntry =
+        rosterStatus !== 'SALE' ||
+        totalSalesCalculated > 0 ||
+        sectorPayCalculated > 0 ||
+        bonusesCalculated > 0;
       const hasAnyNonZeroEpos =
         (Number(epos1) || 0) !== 0 ||
         (Number(epos2) || 0) !== 0 ||
@@ -2025,13 +2152,17 @@
           const route1Multiplier = sectorCountNum === 1 ? 1 : 2;
           const route2Multiplier = sectorCountNum <= 2 ? 0 : sectorCountNum === 3 ? 1 : 2;
 
-          const sectorMeta1 = isSaleDay ? getSectorMeta(selectedSector1) : null;
-          const sectorMeta2 = isSaleDay && route2Multiplier > 0 && selectedSector1 ? getSectorMeta(selectedSector2) : null;
+          const isUprankerCm = isSaleDay && String(profileData.role || '').toUpperCase() === 'UPRANKER' && uprankerCmCapacity;
+          const sectorMeta1 = isSaleDay ? getSectorMeta(selectedSector1, profileData.role, isUprankerCm) : null;
+          const sectorMeta2 =
+            isSaleDay && route2Multiplier > 0 && selectedSector1
+              ? getSectorMeta(selectedSector2, profileData.role, isUprankerCm)
+              : null;
 
           const weightedEntries = [];
           if (sectorMeta1) {
             weightedEntries.push({
-              code: sectorMeta1.code,
+              code: sectorMeta1.displayCode,
               tier: sectorMeta1.tier,
               count: route1Multiplier,
               value: (Number(sectorMeta1.tierValue) || 0) * route1Multiplier
@@ -2039,7 +2170,7 @@
           }
           if (sectorMeta2) {
             weightedEntries.push({
-              code: sectorMeta2.code,
+              code: sectorMeta2.displayCode,
               tier: sectorMeta2.tier,
               count: route2Multiplier,
               value: (Number(sectorMeta2.tierValue) || 0) * route2Multiplier
@@ -2053,7 +2184,8 @@
           const combinedDistanceTier = weightedEntries
             .map((e) => (e.count > 1 ? `${e.count}x ${e.tier}` : e.tier))
             .join(' + ');
-          const combinedTierValue = weightedEntries.reduce((acc, e) => acc + (Number(e.value) || 0), 0);
+          const combinedTierValue =
+            Math.round(weightedEntries.reduce((acc, e) => acc + (Number(e.value) || 0), 0) * 100) / 100;
 
           const recordPayload = {
             crewId: normalizeSixDigitCrewId(crewId),
@@ -2067,6 +2199,12 @@
             sectorCode: combinedSectorCode,
             distanceTier: combinedDistanceTier,
             tierValue: combinedTierValue,
+            sectorPay: combinedTierValue,
+            uprankerCmCapacity: isUprankerCm,
+            bonusDisruption,
+            bonusDayOff,
+            bonusNightStop,
+            bonusesGross: bonusesCalculated,
             epos1: isSaleDay ? Number(epos1) || 0 : 0,
             epos2: isSaleDay ? Number(epos2) || 0 : 0,
             epos3: isSaleDay ? Number(epos3) || 0 : 0,
@@ -2161,6 +2299,12 @@
             sectorCode: '',
             distanceTier: '',
             tierValue: 0,
+            sectorPay: 0,
+            uprankerCmCapacity: false,
+            bonusDisruption,
+            bonusDayOff,
+            bonusNightStop,
+            bonusesGross: bonusesCalculated,
             epos1: 0,
             epos2: 0,
             epos3: 0,
@@ -2222,6 +2366,7 @@
 
       const isDateCardActive = Boolean(confirmedDateStr && confirmedDateStr === entryDate);
       const isSectorsCardActive = Boolean(rosterStatus === 'SALE' && details);
+      const isBonusesCardActive = Boolean(bonusDisruption || bonusDayOff || bonusNightStop || bonusNoneSelected);
       const isEposCardActive = Boolean(
         eposConfirmed &&
           ((Number(epos1) || 0) > 0 ||
@@ -2234,10 +2379,12 @@
       const activeCardCount = [
         isDateCardActive,
         isSectorsCardActive,
+        isBonusesCardActive,
         isEposCardActive,
         isCommissionCardActive
       ].filter(Boolean).length;
-      const allCardsActivated = activeCardCount === 4;
+      const allCardsActivated =
+        isDateCardActive && isSectorsCardActive && isEposCardActive && isCommissionCardActive;
 
       const handlePageTouchStart = (e) => {
         if (!e.touches || e.touches.length === 0) return;
@@ -2459,7 +2606,7 @@
                     })}
                   </div>
 
-                  <div className="relative z-20 mt-2 flex flex-col gap-1">
+                  <div className="relative z-20 mt-2 flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="sector-route-select-1"
@@ -2471,12 +2618,28 @@
                         const secNum = details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
                         const r1Count = secNum === 1 ? 1 : 2;
                         const r2Count = secNum <= 2 ? 0 : secNum === 3 ? 1 : 2;
-                        const m1 = getSectorMeta(selectedSector1);
-                        const m2 = r2Count > 0 ? getSectorMeta(selectedSector2) : null;
+                        const isUprankerCm =
+                          String(profileData.role || '').toUpperCase() === 'UPRANKER' && uprankerCmCapacity;
+                        const m1 = getSectorMeta(selectedSector1, profileData.role, isUprankerCm);
+                        const m2 =
+                          r2Count > 0 ? getSectorMeta(selectedSector2, profileData.role, isUprankerCm) : null;
                         const parts = [];
-                        if (m1) parts.push(r1Count > 1 ? `${r1Count}x ${m1.code} (${m1.tier})` : `${m1.code} (${m1.tier})`);
-                        if (m2) parts.push(r2Count > 1 ? `${r2Count}x ${m2.code} (${m2.tier})` : `${m2.code} (${m2.tier})`);
-                        const totalVal = (m1 ? m1.tierValue * r1Count : 0) + (m2 ? m2.tierValue * r2Count : 0);
+                        if (m1)
+                          parts.push(
+                            r1Count > 1
+                              ? `${r1Count}x ${m1.displayCode} (${m1.tier})`
+                              : `${m1.displayCode} (${m1.tier})`
+                          );
+                        if (m2)
+                          parts.push(
+                            r2Count > 1
+                              ? `${r2Count}x ${m2.displayCode} (${m2.tier})`
+                              : `${m2.displayCode} (${m2.tier})`
+                          );
+                        const totalVal =
+                          Math.round(
+                            ((m1 ? m1.tierValue * r1Count : 0) + (m2 ? m2.tierValue * r2Count : 0)) * 100
+                          ) / 100;
                         if (parts.length === 0) return null;
                         return (
                           <span className="text-[9px] font-mono text-[#00E5FF] font-semibold">
@@ -2503,17 +2666,24 @@
                         className="w-full h-full bg-[#030712]/70 border border-white/25 focus:border-white rounded-lg px-2 text-xs font-mono text-white outline-none transition-colors"
                       >
                         <option value="" className="bg-[#0F172A] text-gray-300">
-                          Select Route
+                          Select Route / Tier
                         </option>
                         {AMS_SECTOR_ROUTES.map((route) => {
-                          const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
+                          const isUprankerCm =
+                            String(profileData.role || '').toUpperCase() === 'UPRANKER' && uprankerCmCapacity;
+                          const val = getSingleSectorRate(route.tier, profileData.role, isUprankerCm);
+                          const cfg = SECTOR_TIER_CONFIG[route.tier];
+                          const shortTier = cfg?.label || route.tier;
+                          const prefix = route.isTierPreset
+                            ? `${shortTier} (${cfg?.range})`
+                            : `${route.code} — ${shortTier} (${cfg?.range})`;
                           return (
                             <option
                               key={`r1-${route.code}`}
                               value={route.code}
                               className="bg-[#0F172A] text-white"
                             >
-                              {route.code} — {route.tier} ({formatCurrency(val)})
+                              {prefix} ({formatCurrency(val)})
                             </option>
                           );
                         })}
@@ -2542,22 +2712,170 @@
                             ? 'Pick Route 1 first'
                             : details === '1 Sector' || details === '2 Sectors'
                             ? '3+ Sectors only'
-                            : 'Select Route'}
+                            : 'Select Route / Tier'}
                         </option>
                         {AMS_SECTOR_ROUTES.map((route) => {
-                          const val = DISTANCE_TIER_VALUES[route.tier] ?? 0;
+                          const isUprankerCm =
+                            String(profileData.role || '').toUpperCase() === 'UPRANKER' && uprankerCmCapacity;
+                          const val = getSingleSectorRate(route.tier, profileData.role, isUprankerCm);
+                          const cfg = SECTOR_TIER_CONFIG[route.tier];
+                          const shortTier = cfg?.label || route.tier;
+                          const prefix = route.isTierPreset
+                            ? `${shortTier} (${cfg?.range})`
+                            : `${route.code} — ${shortTier} (${cfg?.range})`;
                           return (
                             <option
                               key={`r2-${route.code}`}
                               value={route.code}
                               className="bg-[#0F172A] text-white"
                             >
-                              {route.code} — {route.tier} ({formatCurrency(val)})
+                              {prefix} ({formatCurrency(val)})
                             </option>
                           );
                         })}
                       </select>
                     </div>
+
+                    {String(profileData.role || '').toUpperCase() === 'UPRANKER' && (
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUprankerCmCapacity((prev) => !prev);
+                            setSectorsRailKey((k) => k + 1);
+                          }}
+                          className={`w-full py-1.5 px-2.5 rounded-lg border text-[10px] font-mono uppercase tracking-wider flex items-center justify-between transition-all active:scale-[0.99] ${
+                            uprankerCmCapacity
+                              ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF] font-bold shadow-[0_0_12px_rgba(0,229,255,0.3)]'
+                              : 'bg-[#030712]/60 border-white/20 text-white/70 hover:border-white/45'
+                          }`}
+                        >
+                          <span>OPERATED AS CM (UPRANKER) (+{formatCurrency(UPRANKER_CM_SECTOR_BONUS)}/sector)</span>
+                          <span className="font-bold">{uprankerCmCapacity ? 'ON' : 'OFF'}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="px-2.5 h-[32px] bg-white/5 rounded-lg border border-white/15 flex items-center justify-between">
+                      <span className="text-[9px] text-white/75 uppercase font-mono font-semibold">
+                        Sector Pay (Gross • {String(profileData.role || 'FA').toUpperCase()})
+                      </span>
+                      <span className="text-xs font-bold text-white text-glow-white font-numbers leading-none">
+                        {formatCurrency(sectorPayCalculated)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={isBonusesCardActive ? { backgroundColor: '#060B18' } : undefined}
+                  className="panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2 transition-colors duration-300"
+                >
+                  <div className="absolute inset-0 flex pointer-events-none z-30">
+                    <CardNeonRail
+                      color="#FBBF24"
+                      glowShadow="0 0 12px #FBBF24"
+                      active={isBonusesCardActive}
+                      triggerKey={bonusesRailKey}
+                    />
+                  </div>
+
+                  <div className="relative z-20 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-amber-300/90 uppercase font-mono font-semibold tracking-widest flex items-center">
+                      <IconChevronRight size={12} className="mr-1 text-amber-300" /> 3 • Bonuses &amp; Allowances
+                    </span>
+                    <span className="text-[9px] font-mono text-amber-300/70 uppercase">
+                      Untaxed Gross
+                    </span>
+                  </div>
+
+                  <div className="relative z-20 grid grid-cols-4 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBonusNoneSelected(false);
+                        setBonusDisruption((prev) => !prev);
+                        setBonusesRailKey((k) => k + 1);
+                      }}
+                      className={`py-1.5 px-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
+                        bonusDisruption
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200 font-bold shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                          : 'bg-[#030712]/55 border-amber-400/25 text-amber-300/70 hover:border-amber-400/60 hover:text-amber-200'
+                      }`}
+                    >
+                      <span className="text-[8.5px] font-mono uppercase leading-tight">Disruption</span>
+                      <span className="text-[9.5px] font-numbers font-bold leading-none">
+                        {formatCurrency(activeBonusRates.disruption)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBonusNoneSelected(false);
+                        setBonusDayOff((prev) => !prev);
+                        setBonusesRailKey((k) => k + 1);
+                      }}
+                      className={`py-1.5 px-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
+                        bonusDayOff
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200 font-bold shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                          : 'bg-[#030712]/55 border-amber-400/25 text-amber-300/70 hover:border-amber-400/60 hover:text-amber-200'
+                      }`}
+                    >
+                      <span className="text-[8.5px] font-mono uppercase leading-tight">Day-Off Work</span>
+                      <span className="text-[9.5px] font-numbers font-bold leading-none">
+                        {formatCurrency(activeBonusRates.dayOffWork)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBonusNoneSelected(false);
+                        setBonusNightStop((prev) => !prev);
+                        setBonusesRailKey((k) => k + 1);
+                      }}
+                      className={`py-1.5 px-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
+                        bonusNightStop
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200 font-bold shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                          : 'bg-[#030712]/55 border-amber-400/25 text-amber-300/70 hover:border-amber-400/60 hover:text-amber-200'
+                      }`}
+                    >
+                      <span className="text-[8.5px] font-mono uppercase leading-tight">Night-Stop</span>
+                      <span className="text-[9.5px] font-numbers font-bold leading-none">
+                        {formatCurrency(activeBonusRates.nightStop)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBonusDisruption(false);
+                        setBonusDayOff(false);
+                        setBonusNightStop(false);
+                        setBonusNoneSelected((prev) => !prev);
+                        setBonusesRailKey((k) => k + 1);
+                      }}
+                      className={`py-1.5 px-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
+                        bonusNoneSelected
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200 font-bold shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                          : 'bg-[#030712]/55 border-amber-400/25 text-amber-300/70 hover:border-amber-400/60 hover:text-amber-200'
+                      }`}
+                    >
+                      <span className="text-[8.5px] font-mono uppercase leading-tight">None</span>
+                      <span className="text-[9.5px] font-numbers font-bold leading-none">
+                        {formatCurrency(0)}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="relative z-20 px-2.5 h-[32px] bg-amber-400/10 rounded-lg border border-amber-400/30 flex items-center justify-between">
+                    <span className="text-[9px] text-amber-300/85 uppercase font-mono font-semibold">
+                      Bonuses &amp; Allowances (Gross)
+                    </span>
+                    <span className="text-xs font-bold text-amber-300 font-numbers leading-none">
+                      {formatCurrency(bonusesCalculated)}
+                    </span>
                   </div>
                 </div>
 
@@ -2576,7 +2894,7 @@
 
                   <div className="relative z-20 flex items-center justify-between gap-2">
                     <span className="text-[10px] text-[#00FF87]/85 uppercase font-mono font-semibold tracking-widest flex items-center shrink-0">
-                      <IconChevronRight size={12} className="mr-1" /> 3 • ePos Sales
+                      <IconChevronRight size={12} className="mr-1" /> 4 • ePos Sales
                     </span>
 
                     <input
@@ -2756,7 +3074,7 @@
 
                   <div className="relative z-20 flex items-center justify-between gap-1.5 flex-wrap">
                     <span className="text-[10px] text-[#FF6A00]/85 uppercase font-mono font-semibold tracking-wider flex items-center shrink-0">
-                      <IconChevronRight size={12} className="mr-0.5" /> 4 • Commission
+                      <IconChevronRight size={12} className="mr-0.5" /> 5 • Commission
                     </span>
 
                     <div
@@ -2906,7 +3224,7 @@
 
                   <div className="relative z-20 flex items-center justify-between">
                     <span className="text-[10px] text-purple-300 uppercase font-mono font-semibold tracking-widest flex items-center">
-                      <IconChevronRight size={12} className="mr-1 text-purple-300" /> 5 • Save Day
+                      <IconChevronRight size={12} className="mr-1 text-purple-300" /> 6 • Save Day
                     </span>
                     <span className="text-[9px] font-mono text-purple-300/60 uppercase">
                       Non-sale quick log
@@ -3050,7 +3368,7 @@
                     )}
                   </div>
 
-                  <div className="overflow-y-auto h-[242px] overscroll-contain pr-0.5 sm:pr-1">
+                  <div className="overflow-x-auto overflow-y-auto h-[242px] overscroll-contain pr-0.5 sm:pr-1">
                     {selectedMonthRecords.length === 0 ? (
                       <div className="h-full flex flex-col items-center justify-center text-[#00E5FF]/30">
                         <IconActivity size={28} className="mb-2 opacity-50" />
@@ -3059,25 +3377,31 @@
                         </p>
                       </div>
                     ) : (
-                      <table className="w-full text-left border-collapse table-fixed">
+                      <table className="w-full text-left border-collapse min-w-[560px]">
                         <thead className="sticky top-0 bg-[#0F172A] z-10">
                           <tr className="border-b border-[#00E5FF]/20">
-                            <th className="py-2 pl-1 pr-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[13%] text-left">
+                            <th className="py-2 pl-1 pr-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[8%] text-left">
                               Day
                             </th>
-                            <th className="py-2 px-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[39%] text-left">
+                            <th className="py-2 px-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[25%] text-left">
                               Duty / Route
                             </th>
-                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00FF87]/80 font-normal w-[17%] text-right">
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-white/80 font-normal w-[13%] text-right">
+                              Sector Pay
+                            </th>
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-amber-300/85 font-normal w-[13%] text-right">
+                              Bonuses
+                            </th>
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00FF87]/80 font-normal w-[13%] text-right">
                               Sales
                             </th>
-                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[14%] text-right">
-                              Gross
+                            <th className="py-2 px-1 font-mono text-[9px] sm:text-[10px] uppercase text-[#00E5FF]/55 font-normal w-[11%] text-right">
+                              Comm Gross
                             </th>
-                            <th className="py-2 pl-1 pr-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#FF6A00]/80 font-normal w-[17%] text-right">
-                              Net
+                            <th className="py-2 pl-1 pr-1.5 font-mono text-[9px] sm:text-[10px] uppercase text-[#FF6A00]/80 font-normal w-[12%] text-right">
+                              Comm Net
                             </th>
-                            <th className="py-2 text-center w-[6%]" />
+                            <th className="py-2 text-center w-[5%]" />
                           </tr>
                         </thead>
                         <tbody>
@@ -3108,14 +3432,25 @@
                               ? item.sectorCode || item.details || '2 Sectors'
                               : item.details || item.rosterStatus || 'Duty';
 
+                            const bonusTags = [
+                              item.bonusDisruption ? 'Disruption' : null,
+                              item.bonusDayOff ? 'Day-Off' : null,
+                              item.bonusNightStop ? 'Night-Stop' : null
+                            ].filter(Boolean);
+
                             const secondarySubline = isSaleDay
                               ? [
                                   item.sectorCode ? (item.details || '2 Sectors') : null,
-                                  item.cc5OnBoard ? '5 Crew' : null
+                                  item.uprankerCmCapacity ? 'CM Cap' : null,
+                                  item.cc5OnBoard ? '5 Crew' : null,
+                                  ...bonusTags
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')
-                              : '';
+                              : bonusTags.join(' · ');
+
+                            const rowSectorPay = Number(item.sectorPay ?? item.tierValue) || 0;
+                            const rowBonuses = Number(item.bonusesGross) || 0;
 
                             const isBeingEdited = editingId === item.id;
                             const showUndoAfterRow =
@@ -3131,7 +3466,7 @@
                               <React.Fragment key={item.id}>
                                 {showUndoBeforeLastRow && (
                                   <tr className="bg-[#030712]/70 border-b border-[#00E5FF]/25">
-                                    <td colSpan={6} className="py-1.5 px-2">
+                                    <td colSpan={8} className="py-1.5 px-2">
                                       <div className="flex items-center justify-between gap-2 bg-[#0F172A] border border-[#00E5FF]/40 px-3 py-1.5 rounded-lg shadow-[0_0_16px_rgba(0,229,255,0.18)]">
                                         <span className="text-[11px] font-mono text-[#00E5FF]/90">
                                           Record deleted (Day {deletedToast.record.dateStr?.split('-')[2] || deletedToast.record.dateStr})
@@ -3171,6 +3506,12 @@
                                       )}
                                     </div>
                                   </td>
+                                  <td className="py-2 px-1 text-white text-[10px] sm:text-xs font-numbers text-right whitespace-nowrap">
+                                    {rowSectorPay > 0 ? formatCurrency(rowSectorPay) : '—'}
+                                  </td>
+                                  <td className="py-2 px-1 text-amber-300 text-[10px] sm:text-xs font-numbers text-right whitespace-nowrap">
+                                    {rowBonuses > 0 ? formatCurrency(rowBonuses) : '—'}
+                                  </td>
                                   <td className="py-2 px-1 text-[#00FF87] text-[10px] sm:text-xs font-numbers text-right whitespace-nowrap">
                                     {item.sales > 0 ? formatCurrency(item.sales) : '—'}
                                   </td>
@@ -3193,7 +3534,7 @@
 
                                 {showUndoAfterRow && (
                                   <tr className="bg-[#030712]/70 border-b border-[#00E5FF]/25">
-                                    <td colSpan={6} className="py-1.5 px-2">
+                                    <td colSpan={8} className="py-1.5 px-2">
                                       <div className="flex items-center justify-between gap-2 bg-[#0F172A] border border-[#00E5FF]/40 px-3 py-1.5 rounded-lg shadow-[0_0_16px_rgba(0,229,255,0.18)]">
                                         <span className="text-[11px] font-mono text-[#00E5FF]/90">
                                           Record deleted (Day {deletedToast.record.dateStr?.split('-')[2] || deletedToast.record.dateStr})
@@ -3231,7 +3572,37 @@
                   />
                 </div>
 
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+                                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div className="panel-bg rounded-xl p-3 relative overflow-hidden border-l-2 border-white/60 bg-white/[0.03]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-white/80 mb-1 font-semibold">
+                      <IconTotalLayers size={13} className="shrink-0 text-white/85" />
+                      <span>Sector Pay (Gross)</span>
+                    </div>
+                    <div className="text-sm text-white text-glow-white font-numbers font-semibold">
+                      {formatCurrency(stats.totalSectorPay)}
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-1 rounded-b-xl bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)] pointer-events-none"
+                    />
+                  </div>
+
+                  <div className="panel-bg rounded-xl p-3 relative overflow-hidden border-l-2 border-amber-400/70 bg-amber-400/[0.04]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-amber-300/85 mb-1 font-semibold">
+                      <IconStackedCoins size={13} className="shrink-0 text-amber-300" />
+                      <span>Bonuses &amp; Allowances (Gross)</span>
+                    </div>
+                    <div className="text-sm text-amber-300 font-numbers font-semibold">
+                      {formatCurrency(stats.totalBonuses)}
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-1 rounded-b-xl bg-amber-400 shadow-[0_0_10px_#FBBF24] pointer-events-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
                   <div className="panel-bg rounded-xl p-3 relative overflow-hidden border-l-2 border-[#00E5FF]/50">
                     <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-[#00E5FF]/65 mb-1">
                       <IconTotalLayers size={13} className="shrink-0 text-[#00E5FF]/75" />
