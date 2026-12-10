@@ -1392,7 +1392,6 @@
         setProfileSavedNotice('Profile saved');
         setTimeout(() => setProfileSavedNotice(''), 2500);
       };
-      const touchStartRef = useRef({ x: 0, y: 0, ignored: false });
 
       const initialDateInfo = useMemo(() => computeInitialDateParts(commissions), []);
       const catchUpGapDays = useMemo(() => computeCatchUpGapDays(commissions), [commissions]);
@@ -2386,33 +2385,6 @@
       const allCardsActivated =
         isDateCardActive && isSectorsCardActive && isEposCardActive && isCommissionCardActive;
 
-      const handlePageTouchStart = (e) => {
-        if (!e.touches || e.touches.length === 0) return;
-        const targetEl = e.target;
-        const isWheelOrInput =
-          targetEl instanceof Element &&
-          Boolean(targetEl.closest('[data-no-page-swipe="true"], input, select, textarea'));
-        touchStartRef.current = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY,
-          ignored: isWheelOrInput
-        };
-      };
-
-      const handlePageTouchEnd = (e) => {
-        if (touchStartRef.current.ignored || !e.changedTouches || e.changedTouches.length === 0) return;
-        const deltaX = e.changedTouches[0].clientX - touchStartRef.current.x;
-        const deltaY = e.changedTouches[0].clientY - touchStartRef.current.y;
-
-        if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.35) {
-          if (deltaX < 0 && activeMobilePage === 0) {
-            setActiveMobilePage(1);
-          } else if (deltaX > 0 && activeMobilePage === 1) {
-            setActiveMobilePage(0);
-          }
-        }
-      };
-
       return (
         <div
           className="min-h-[100dvh] bg-[#030712] text-[#ffffff] font-sans overflow-x-hidden select-none sm:select-auto"
@@ -2420,8 +2392,6 @@
         paddingTop: 'calc(env(safe-area-inset-top, 0px) + clamp(2rem, 4vh, 3rem))',
         paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom, 0px))'
       }}
-          onTouchStart={handlePageTouchStart}
-          onTouchEnd={handlePageTouchEnd}
         >
           <div className="px-3.5 sm:px-6 pb-2 flex flex-col max-w-[90rem] mx-auto gap-2">
 
