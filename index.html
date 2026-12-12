@@ -15,6 +15,7 @@
   <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" crossorigin></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap');
 
@@ -627,6 +628,265 @@
       };
     };
 
+    const AIRPORT_TIER_BY_IATA = {
+      AMS: 'Short', RTM: 'Short', EIN: 'Short', BRU: 'Short', ANR: 'Short', LUX: 'Short',
+      LHR: 'Short', LGW: 'Short', STN: 'Short', LTN: 'Short', LCY: 'Short', SEN: 'Short',
+      MAN: 'Short', BHX: 'Short', BRS: 'Short', NCL: 'Short', LBA: 'Short', EMA: 'Short',
+      SOU: 'Short', NWI: 'Short', HUY: 'Short', MME: 'Short', LPL: 'Short',
+      CDG: 'Short', ORY: 'Short', BVA: 'Short', LIL: 'Short', NTE: 'Short', RNS: 'Short',
+      FRA: 'Short', DUS: 'Short', CGN: 'Short', HAM: 'Short', HAJ: 'Short', BRE: 'Short',
+      STR: 'Short', MUC: 'Short', NUE: 'Short', BER: 'Short', LEJ: 'Short', DRS: 'Short',
+      ZRH: 'Short', BSL: 'Short', GVA: 'Short', BLL: 'Short', CPH: 'Short', AAR: 'Short',
+      EDI: 'Medium', GLA: 'Medium', ABZ: 'Medium', INV: 'Medium', BFS: 'Medium', BHD: 'Medium',
+      DUB: 'Medium', ORK: 'Medium', SNN: 'Medium', NOC: 'Medium',
+      OSL: 'Medium', BGO: 'Medium', SVG: 'Medium', TRD: 'Medium', GOT: 'Medium', ARN: 'Medium',
+      MMX: 'Medium', NYO: 'Medium',
+      PRG: 'Medium', VIE: 'Medium', SZG: 'Medium', INN: 'Medium', GRZ: 'Medium',
+      WAW: 'Medium', KRK: 'Medium', GDN: 'Medium', WRO: 'Medium', KTW: 'Medium', POZ: 'Medium',
+      BUD: 'Medium', ZAG: 'Medium', SPU: 'Medium', DBV: 'Medium', PUY: 'Medium', LJU: 'Medium',
+      BEG: 'Medium',
+      MXP: 'Medium', LIN: 'Medium', BGY: 'Medium', VCE: 'Medium', TSF: 'Medium', BLQ: 'Medium',
+      FLR: 'Medium', PSA: 'Medium', TRN: 'Medium', GOA: 'Medium', VRN: 'Medium', FCO: 'Medium',
+      CIA: 'Medium', NAP: 'Medium', BRI: 'Medium', BDS: 'Medium', OLB: 'Medium', CAG: 'Medium',
+      AHO: 'Medium', PMO: 'Medium', CTA: 'Medium',
+      NCE: 'Medium', MRS: 'Medium', LYS: 'Medium', TLS: 'Medium', BOD: 'Medium', MPL: 'Medium',
+      BIQ: 'Medium', AJA: 'Medium', BIA: 'Medium', FSC: 'Medium',
+      BCN: 'Medium', GRO: 'Medium', REU: 'Medium', VLC: 'Medium', ALC: 'Medium', PMI: 'Medium',
+      IBZ: 'Medium', MAH: 'Medium', MAD: 'Medium', BIO: 'Medium', SDR: 'Medium', OVD: 'Medium',
+      SCQ: 'Medium', VGO: 'Medium', ZAZ: 'Medium',
+      AGP: 'Long', SVQ: 'Long', XRY: 'Long', GRX: 'Long', LEI: 'Long', RMU: 'Long',
+      LIS: 'Long', OPO: 'Long', FAO: 'Long',
+      ATH: 'Long', SKG: 'Long', CFU: 'Long', ZTH: 'Long', EFL: 'Long', PVK: 'Long',
+      JMK: 'Long', JTR: 'Long', HER: 'Long', CHQ: 'Long', RHO: 'Long', KGS: 'Long',
+      OTP: 'Long', SOF: 'Long', VAR: 'Long', BOJ: 'Long', TIA: 'Long', SKP: 'Long',
+      HEL: 'Long', TLL: 'Long', RIX: 'Long', VNO: 'Long', TMP: 'Long', TKU: 'Long',
+      KEF: 'Long', RAK: 'Long', CMN: 'Long', AGA: 'Long', TNG: 'Long', FEZ: 'Long',
+      TUN: 'Long', DJE: 'Long',
+      FNC: 'Extra Long', PXO: 'Extra Long', PDL: 'Extra Long', TER: 'Extra Long',
+      LPA: 'Extra Long', TFS: 'Extra Long', TFN: 'Extra Long', ACE: 'Extra Long',
+      FUE: 'Extra Long', SPC: 'Extra Long',
+      LCA: 'Extra Long', PFO: 'Extra Long', AYT: 'Extra Long', DLM: 'Extra Long',
+      BJV: 'Extra Long', ADB: 'Extra Long', IST: 'Extra Long', SAW: 'Extra Long',
+      TLV: 'Extra Long', AMM: 'Extra Long',
+      TOS: 'Extra Long', RVN: 'Extra Long', KTT: 'Extra Long', IVL: 'Extra Long',
+      HRG: 'Ultra Long', SSH: 'Ultra Long', RMF: 'Ultra Long', CAI: 'Ultra Long',
+      SID: 'Ultra Long', BVC: 'Ultra Long', RAI: 'Ultra Long',
+      DXB: 'Ultra Long', AUH: 'Ultra Long', DOH: 'Ultra Long',
+      BJL: 'Ultra Long', DKR: 'Ultra Long'
+    };
+
+    const ROSTER_NON_AIRPORT_TOKENS = new Set([
+      'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN',
+      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+      'OFF', 'DAY', 'STB', 'SBY', 'ADY', 'ADT', 'LVE', 'ANN', 'VAC', 'SCK', 'SIC',
+      'TRN', 'SIM', 'GND', 'RST', 'RES', 'FLT', 'DEP', 'ARR', 'STD', 'STA', 'UTC', 'LOC',
+      'CREW', 'DUTY', 'BASE', 'PAGE', 'TOTAL', 'HRS', 'MIN', 'ACT', 'BLK', 'FDP', 'CHK',
+      'OUT', 'NEW', 'OLD', 'END', 'ALL', 'FOR', 'THE', 'AND', 'PER', 'DAY', 'MAX', 'MIN',
+      'EUR', 'EZY', 'EJU', 'EZS', 'KLM', 'TRA', 'HV', 'U2', 'DS', 'EC', 'CM', 'FA', 'SCC', 'CC1', 'CC2', 'CC3', 'CC4', 'CC5'
+    ]);
+
+    const inferTierFromLegs = (legs, baseCode = 'AMS') => {
+      const home = String(baseCode || 'AMS').toUpperCase();
+      for (const leg of legs) {
+        const dest = leg.to && leg.to !== home ? leg.to : leg.from && leg.from !== home ? leg.from : leg.to || leg.from;
+        if (dest && AIRPORT_TIER_BY_IATA[dest]) {
+          return AIRPORT_TIER_BY_IATA[dest];
+        }
+      }
+      return 'Medium';
+    };
+
+    const parseRosterPdfText = (
+      rawText,
+      userBaseCode = 'AMS',
+      targetYearHint = new Date().getFullYear(),
+      targetMonthHint = new Date().getMonth() + 1
+    ) => {
+      if (!rawText || typeof rawText !== 'string') {
+        return { scheduleByDate: {}, monthYearLabel: '', daysCount: 0 };
+      }
+
+      const cleanText = rawText.replace(/\r/g, '\n');
+      const upperAll = cleanText.toUpperCase();
+
+      const monthMap = {
+        JAN: 1, JANUARY: 1, FEB: 2, FEBRUARY: 2, MAR: 3, MARCH: 3,
+        APR: 4, APRIL: 4, MAY: 5, JUN: 6, JUNE: 6, JUL: 7, JULY: 7,
+        AUG: 8, AUGUST: 8, SEP: 9, SEPT: 9, SEPTEMBER: 9,
+        OCT: 10, OCTOBER: 10, NOV: 11, NOVEMBER: 11, DEC: 12, DECEMBER: 12
+      };
+
+      let detectedYear = targetYearHint;
+      let detectedMonth = targetMonthHint;
+
+      const headerMonthYearMatch = upperAll.match(
+        /\b(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[\s\-\/,]+(20\d{2})\b/
+      );
+      if (headerMonthYearMatch) {
+        detectedMonth = monthMap[headerMonthYearMatch[1]] || detectedMonth;
+        detectedYear = Number(headerMonthYearMatch[2]) || detectedYear;
+      } else {
+        const isoYearMonthMatch = upperAll.match(/\b(20\d{2})[\-\/](0[1-9]|1[0-2])\b/);
+        if (isoYearMonthMatch) {
+          detectedYear = Number(isoYearMonthMatch[1]);
+          detectedMonth = Number(isoYearMonthMatch[2]);
+        } else {
+          const dmyMatch = upperAll.match(/\b\d{1,2}[\-\/](0[1-9]|1[0-2])[\-\/](20\d{2})\b/);
+          if (dmyMatch) {
+            detectedMonth = Number(dmyMatch[1]);
+            detectedYear = Number(dmyMatch[2]);
+          }
+        }
+      }
+
+      const lines = cleanText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      const dayBuckets = {};
+      let activeDayKey = null;
+
+      const dayStartRegex = /^(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)\s+)?(0?[1-9]|[12]\d|3[01])(?:[\s\/\-\.](?:0?[1-9]|1[0-2]|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(?:[\s\/\-\.]20\d{2})?|\s+(?:MON|TUE|WED|THU|FRI|SAT|SUN))\b(.*)$/i;
+
+      lines.forEach((line) => {
+        const m = line.match(dayStartRegex);
+        if (m) {
+          const dayNum = Number(m[1]);
+          const lineUpper = line.toUpperCase();
+          let lineMonth = detectedMonth;
+          for (const [mName, mNum] of Object.entries(monthMap)) {
+            if (new RegExp(`\\b${mName}\\b`).test(lineUpper)) {
+              lineMonth = mNum;
+              break;
+            }
+          }
+          const dateStr = `${detectedYear}-${String(lineMonth).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+          activeDayKey = dateStr;
+          if (!dayBuckets[dateStr]) dayBuckets[dateStr] = [];
+          if (m[2] && m[2].trim()) {
+            dayBuckets[dateStr].push(m[2].trim());
+          }
+        } else if (activeDayKey) {
+          if (/^(TOTAL|SUMMARY|PAGE\s+\d|PRINTED|LEGEND|BLOCK\s+HOURS|DUTY\s+HOURS)/i.test(line)) {
+            activeDayKey = null;
+          } else {
+            dayBuckets[activeDayKey].push(line);
+          }
+        }
+      });
+
+      const scheduleByDate = {};
+      const homeBase = String(userBaseCode || 'AMS').toUpperCase();
+
+      Object.entries(dayBuckets).forEach(([dateStr, dayLines]) => {
+        const joined = dayLines.join(' ');
+        const upper = joined.toUpperCase();
+        const legs = [];
+
+        const pairRegex = /\b([A-Z]{3})\s*(?:[-–—\/>]|TO)\s*([A-Z]{3})\b/g;
+        let pm;
+        while ((pm = pairRegex.exec(upper)) !== null) {
+          const from = pm[1];
+          const to = pm[2];
+          if (
+            from !== to &&
+            !ROSTER_NON_AIRPORT_TOKENS.has(from) &&
+            !ROSTER_NON_AIRPORT_TOKENS.has(to) &&
+            (AIRPORT_TIER_BY_IATA[from] || AIRPORT_TIER_BY_IATA[to] || from === homeBase || to === homeBase)
+          ) {
+            legs.push({ from, to });
+          }
+        }
+
+        if (legs.length === 0) {
+          const flightLineRegex = /\b(?:U2|EJU|EZY|EZS|DS|EC|HV|KL|TR)?\s*\d{3,4}\b[^A-Z\n]{0,18}\b([A-Z]{3})\b[^A-Z\n]{1,18}\b([A-Z]{3})\b/g;
+          let fm;
+          while ((fm = flightLineRegex.exec(upper)) !== null) {
+            const from = fm[1];
+            const to = fm[2];
+            if (
+              from !== to &&
+              !ROSTER_NON_AIRPORT_TOKENS.has(from) &&
+              !ROSTER_NON_AIRPORT_TOKENS.has(to) &&
+              (AIRPORT_TIER_BY_IATA[from] || AIRPORT_TIER_BY_IATA[to] || from === homeBase || to === homeBase)
+            ) {
+              legs.push({ from, to });
+            }
+          }
+        }
+
+        if (legs.length === 0) {
+          const tokens = upper.match(/\b[A-Z]{3}\b/g) || [];
+          const validAirports = tokens.filter(
+            (t) => !ROSTER_NON_AIRPORT_TOKENS.has(t) && (AIRPORT_TIER_BY_IATA[t] || t === homeBase)
+          );
+          if (validAirports.length >= 2) {
+            let isChained = true;
+            for (let i = 0; i < validAirports.length - 1; i++) {
+              if (validAirports[i] === validAirports[i + 1]) {
+                isChained = false;
+                break;
+              }
+            }
+            if (isChained && validAirports.length >= 3 && validAirports.length <= 5) {
+              for (let i = 0; i < validAirports.length - 1; i++) {
+                legs.push({ from: validAirports[i], to: validAirports[i + 1] });
+              }
+            } else {
+              for (let i = 0; i + 1 < validAirports.length; i += 2) {
+                if (validAirports[i] !== validAirports[i + 1]) {
+                  legs.push({ from: validAirports[i], to: validAirports[i + 1] });
+                }
+              }
+            }
+          }
+        }
+
+        if (legs.length === 0) return;
+
+        const cappedCount = Math.min(4, Math.max(1, legs.length));
+        const detailsLabel = cappedCount === 1 ? '1 Sector' : `${cappedCount} Sectors`;
+
+        const firstGroupLegs = cappedCount === 1 ? legs.slice(0, 1) : legs.slice(0, 2);
+        const secondGroupLegs = cappedCount > 2 ? legs.slice(2, cappedCount) : [];
+
+        const tier1 = inferTierFromLegs(firstGroupLegs, homeBase);
+        const route1Obj = AMS_SECTOR_ROUTES.find((r) => r.tier === tier1);
+        const sector1Code = route1Obj ? route1Obj.code : 'MEDIUM';
+
+        let sector2Code = '';
+        if (secondGroupLegs.length > 0) {
+          const tier2 = inferTierFromLegs(secondGroupLegs, homeBase);
+          const route2Obj = AMS_SECTOR_ROUTES.find((r) => r.tier === tier2);
+          sector2Code = route2Obj ? route2Obj.code : 'MEDIUM';
+        }
+
+        const legSummary = legs
+          .slice(0, 4)
+          .map((l) => `${l.from}-${l.to}`)
+          .join(' / ');
+
+        scheduleByDate[dateStr] = {
+          dateStr,
+          sectorCount: cappedCount,
+          details: detailsLabel,
+          sector1: sector1Code,
+          sector2: sector2Code,
+          legSummary
+        };
+      });
+
+      const monthAbbrList = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const monthYearLabel = `${monthAbbrList[detectedMonth - 1] || ''} ${detectedYear}`.trim();
+
+      return {
+        scheduleByDate,
+        monthYearLabel,
+        daysCount: Object.keys(scheduleByDate).length
+      };
+    };
+
     const formatCurrency = (value) => {
       return new Intl.NumberFormat('en-IE', {
         style: 'currency',
@@ -899,7 +1159,8 @@
       max,
       formatVal = (v) => v,
       advanceAnimKey = 0,
-      magnifierSide = 'right'
+      magnifierSide = 'right',
+      showArrows = false
     }) => {
       const wheelBoxRef = useRef(null);
       const startY = useRef(0);
@@ -917,10 +1178,15 @@
       const updateMagnifierCoords = () => {
         if (!wheelBoxRef.current) return;
         const rect = wheelBoxRef.current.getBoundingClientRect();
+        const magWidth = Math.max(78, rect.width);
+        const magHeight = 76;
+        const centeredTop = rect.top + rect.height / 2 - magHeight / 2;
+        const leftOfButton = rect.left - magWidth - 10;
+        const fallbackLeft = rect.right - magWidth;
         setMagnifierCoords({
-          top: Math.max(8, rect.top - 84),
-          left: magnifierSide === 'left' ? rect.right - 76 : rect.left,
-          width: Math.max(76, rect.width)
+          top: Math.max(8, Math.min(window.innerHeight - magHeight - 8, magnifierSide === 'left' ? centeredTop : rect.top - 84)),
+          left: magnifierSide === 'left' ? Math.max(8, leftOfButton) : fallbackLeft,
+          width: magWidth
         });
       };
 
@@ -1036,6 +1302,18 @@
                 : 'border-[#00E5FF]/20 hover:border-[#00E5FF]/50'
             }`}
           >
+            {showArrows && (
+              <svg
+                aria-hidden="true"
+                width="9"
+                height="6"
+                viewBox="0 0 10 6"
+                fill="none"
+                className="text-[#00E5FF]/65 shrink-0 mb-0.5 pointer-events-none"
+              >
+                <path d="M1 5L5 1L9 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
             <span
               key={advanceAnimKey > 0 ? `spin-${advanceAnimKey}` : `val-${value}`}
               className={`text-xs font-bold font-numbers leading-none text-[#00E5FF] text-glow-blue ${
@@ -1044,6 +1322,18 @@
             >
               {formatVal(value)}
             </span>
+            {showArrows && (
+              <svg
+                aria-hidden="true"
+                width="9"
+                height="6"
+                viewBox="0 0 10 6"
+                fill="none"
+                className="text-[#00E5FF]/65 shrink-0 mt-0.5 pointer-events-none"
+              >
+                <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
           </div>
         </div>
       );
@@ -1056,17 +1346,38 @@
       const totalKeywords = /(total|totaal|sales|net|gross|amount|eur|€|sum|epos|grand)/i;
       const fallbackAmounts = [];
       const amountRegex = /(?:€|\bEUR\b)?\s*(\d{1,4}[.,]\d{2})(?:\s*(?:€|\bEUR\b))?/gi;
+      const nonCommissionableRegex = /\bnon[\s\-–—_]*commis+ionable\b/i;
+      const commissionableRegex = /(?<![a-zA-Z\-–—_])commis+ionable\s*:?/i;
 
       lines.forEach((line, lineIdx) => {
-        const isCommissionableLine = /\bcommis+ionable\s*:?/i.test(line);
-        let matches = [...line.matchAll(amountRegex)];
+        if (nonCommissionableRegex.test(line)) return;
 
-        if (isCommissionableLine && matches.length === 0 && lineIdx + 1 < lines.length) {
-          matches = [...lines[lineIdx + 1].matchAll(amountRegex)];
+        const cleanedLine = line.replace(/\bnon[\s\-–—_]*commis+ionable\b.*$/i, '');
+        const isCommissionableLine = commissionableRegex.test(cleanedLine);
+        let matches = [];
+
+        if (isCommissionableLine) {
+          const commLabelMatch = cleanedLine.match(commissionableRegex);
+          const afterLabel = commLabelMatch
+            ? cleanedLine.slice(commLabelMatch.index + commLabelMatch[0].length)
+            : cleanedLine;
+          matches = [...afterLabel.matchAll(amountRegex)];
+          if (matches.length === 0) {
+            matches = [...cleanedLine.matchAll(amountRegex)];
+          }
+          if (matches.length === 0 && lineIdx + 1 < lines.length) {
+            const nextLine = lines[lineIdx + 1];
+            if (!nonCommissionableRegex.test(nextLine) && !commissionableRegex.test(nextLine)) {
+              matches = [...nextLine.matchAll(amountRegex)];
+            }
+          }
+        } else {
+          matches = [...cleanedLine.matchAll(amountRegex)];
         }
+
         if (!matches.length) return;
 
-        const isPriority = totalKeywords.test(line);
+        const isPriority = totalKeywords.test(cleanedLine);
 
         matches.forEach((m) => {
           const normalized = parseFloat(m[1].replace(',', '.'));
@@ -1094,7 +1405,11 @@
         };
       }
 
-      const rawMatches = [...rawText.matchAll(/(\d{1,4}[.,]\d{2})/g)]
+      const filteredText = lines
+        .filter((l) => !nonCommissionableRegex.test(l))
+        .join('\n');
+
+      const rawMatches = [...filteredText.matchAll(/(\d{1,4}[.,]\d{2})/g)]
         .map((m) => parseFloat(m[1].replace(',', '.')))
         .filter((n) => !Number.isNaN(n) && n > 0 && n < 50000);
 
@@ -1311,6 +1626,15 @@
 
       const PROFILE_STORAGE_KEY = 'scifi_commissions_crew_profile_v1';
 
+      const sanitizeDecimalInput = (raw) => {
+        const cleaned = String(raw || '').replace(',', '.').replace(/[^0-9.]/g, '');
+        const parts = cleaned.split('.');
+        if (parts.length > 2) {
+          return `${parts[0]}.${parts.slice(1).join('')}`;
+        }
+        return cleaned;
+      };
+
       const [profileData, setProfileData] = useState(() => {
         try {
           const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -1319,10 +1643,12 @@
             if (parsed && typeof parsed === 'object') {
               const rawRole = String(parsed.role || '').toUpperCase();
               const validRole = ['FA', 'UPRANKER', 'CM'].includes(rawRole) ? rawRole : '';
+              const savedBijzonder = parsed.bijzonderPercent !== undefined ? String(parsed.bijzonderPercent) : '';
               return {
                 firstName: String(parsed.firstName || ''),
                 lastName: String(parsed.lastName || ''),
                 role: validRole,
+                bijzonderPercent: savedBijzonder,
                 baseCode: String(parsed.baseCode || '').toUpperCase().slice(0, 3),
                 email: String(parsed.email || '')
               };
@@ -1335,6 +1661,7 @@
           firstName: '',
           lastName: '',
           role: '',
+          bijzonderPercent: '',
           baseCode: '',
           email: ''
         };
@@ -1395,6 +1722,16 @@
       const [feedbackText, setFeedbackText] = useState('');
       const [feedbackCopied, setFeedbackCopied] = useState(false);
 
+      const [bijzonderPercent, setBijzonderPercent] = useState(() => {
+        const saved = sanitizeDecimalInput(profileData.bijzonderPercent);
+        return saved || '40.2';
+      });
+
+      useEffect(() => {
+        const saved = sanitizeDecimalInput(profileData.bijzonderPercent);
+        setBijzonderPercent(saved || '40.2');
+      }, [profileData.bijzonderPercent]);
+
       const handleSaveProfile = (e) => {
         if (e && e.preventDefault) e.preventDefault();
 
@@ -1411,10 +1748,13 @@
           return;
         }
 
+        const cleanedBijzonder = sanitizeDecimalInput(profileData.bijzonderPercent);
+
         const cleanedProfile = {
           firstName: trimmedFirst,
           lastName: profileData.lastName.trim(),
           role: trimmedRole,
+          bijzonderPercent: cleanedBijzonder,
           baseCode: profileData.baseCode.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3),
           email: profileData.email.trim()
         };
@@ -1422,6 +1762,7 @@
         const displayName = getProfileDisplayName(cleanedProfile, normalizedCrew);
 
         setProfileData(cleanedProfile);
+        setBijzonderPercent(cleanedBijzonder || '40.2');
         setProfileCrewDraft(normalizedCrew);
         setCrewId(normalizedCrew);
 
@@ -1447,17 +1788,150 @@
       const [entryDate, setEntryDate] = useState(initialDateInfo.dateStr);
       const [dayAdvanceAnimKey, setDayAdvanceAnimKey] = useState(0);
 
-      const [bijzonderPercent, setBijzonderPercent] = useState('40.2');
-      const [isEditingBijzonder, setIsEditingBijzonder] = useState(false);
-
       const monthAbbreviations = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
       const formatMonth = (m) => monthAbbreviations[m - 1] || String(m).padStart(2, '0');
+
+      const ROSTER_STORAGE_KEY = 'scifi_commissions_roster_schedule_v1';
+      const rosterPdfInputRef = useRef(null);
+      const [isImportingRoster, setIsImportingRoster] = useState(false);
+      const [rosterImportStatus, setRosterImportStatus] = useState('');
+      const [rosterSchedule, setRosterSchedule] = useState(() => {
+        try {
+          const saved = localStorage.getItem(ROSTER_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (err) {
+          console.error('Roster schedule load error:', err);
+        }
+        return {};
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(rosterSchedule));
+        } catch (err) {
+          console.error('Roster schedule save error:', err);
+        }
+      }, [rosterSchedule]);
+
+      const extractTextFromPdfFile = async (file) => {
+        const arrayBuffer = await file.arrayBuffer();
+        if (!window.pdfjsLib && navigator.onLine) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+        if (!window.pdfjsLib) {
+          throw new Error('PDF reader library unavailable offline');
+        }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
+        const pdf = await loadingTask.promise;
+        const pageTexts = [];
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const textContent = await page.getTextContent();
+          const rows = [];
+          textContent.items.forEach((item) => {
+            if (!item.str || !item.str.trim()) return;
+            const y = Math.round(item.transform[5]);
+            const x = item.transform[4];
+            let row = rows.find((r) => Math.abs(r.y - y) <= 4);
+            if (!row) {
+              row = { y, items: [] };
+              rows.push(row);
+            }
+            row.items.push({ x, str: item.str });
+          });
+          rows.sort((a, b) => b.y - a.y);
+          const pageLines = rows.map((r) =>
+            r.items
+              .sort((a, b) => a.x - b.x)
+              .map((it) => it.str)
+              .join(' ')
+          );
+          pageTexts.push(pageLines.join('\n'));
+        }
+
+        return pageTexts.join('\n');
+      };
+
+      const handleImportRosterPdf = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setIsImportingRoster(true);
+        setRosterImportStatus('Reading roster PDF...');
+
+        try {
+          const rawText = await extractTextFromPdfFile(file);
+          const parsed = parseRosterPdfText(
+            rawText,
+            profileData.baseCode || 'AMS',
+            yearVal,
+            monthVal
+          );
+
+          if (parsed.daysCount > 0) {
+            setRosterSchedule((prev) => ({
+              ...prev,
+              ...parsed.scheduleByDate
+            }));
+            setRosterImportStatus(
+              `Loaded ${parsed.daysCount} flying day${parsed.daysCount > 1 ? 's' : ''}${
+                parsed.monthYearLabel ? ` (${parsed.monthYearLabel})` : ''
+              }`
+            );
+          } else {
+            setRosterImportStatus('No flying sectors detected in PDF');
+          }
+        } catch (err) {
+          console.error('Roster PDF import error:', err);
+          setRosterImportStatus('Could not read roster PDF');
+        } finally {
+          setIsImportingRoster(false);
+          if (rosterPdfInputRef.current) rosterPdfInputRef.current.value = '';
+        }
+      };
+
+      const handleClearRosterSchedule = () => {
+        setRosterSchedule({});
+        setRosterImportStatus('Roster data cleared');
+        setTimeout(() => setRosterImportStatus(''), 2500);
+      };
 
       useEffect(() => {
         const formattedDay = String(dayVal).padStart(2, '0');
         const formattedMonth = String(monthVal).padStart(2, '0');
-        setEntryDate(`${yearVal}-${formattedMonth}-${formattedDay}`);
-      }, [dayVal, monthVal, yearVal]);
+        const nextDateStr = `${yearVal}-${formattedMonth}-${formattedDay}`;
+        setEntryDate(nextDateStr);
+
+        if (!editingId) {
+          const scheduled = rosterSchedule[nextDateStr];
+          if (scheduled) {
+            setRosterStatus('SALE');
+            setDetails(scheduled.details || '2 Sectors');
+            setSelectedSector1(scheduled.sector1 || '');
+            setSelectedSector2(scheduled.sector2 || '');
+            setSectorsConfirmed(false);
+            setSectorsRailKey((k) => k + 1);
+          } else {
+            setDetails('');
+            setSelectedSector1('');
+            setSelectedSector2('');
+            setSectorsConfirmed(false);
+          }
+        }
+      }, [dayVal, monthVal, yearVal, rosterSchedule, editingId]);
 
       useEffect(() => {
         const onKeyDown = (e) => {
@@ -1478,30 +1952,28 @@
         return () => window.removeEventListener('keydown', onKeyDown);
       }, [pendingScanPreview, epos1, epos2, epos3, epos4]);
 
-      const sanitizeDecimalInput = (raw) => {
-        const cleaned = raw.replace(',', '.').replace(/[^0-9.]/g, '');
-        const parts = cleaned.split('.');
-        if (parts.length > 2) {
-          return `${parts[0]}.${parts.slice(1).join('')}`;
-        }
-        return cleaned;
+      const hasEnteredEposValue = (v1, v2, v3, v4) => {
+        return [v1, v2, v3, v4].some((v) => {
+          const trimmed = String(v ?? '').trim();
+          return trimmed !== '' && Number.isFinite(Number(trimmed)) && Number(trimmed) >= 0;
+        });
       };
 
-      const formatDecimalOnBlur = (setter) => (e) => {
+      const formatDecimalOnBlur = (setter, slotIdx) => (e) => {
         const val = e.target.value.trim();
+        let nextFormatted = val;
         if (val) {
           const num = parseFloat(val);
           if (Number.isFinite(num)) {
-            setter(num.toFixed(2));
+            nextFormatted = num.toFixed(2);
+            setter(nextFormatted);
           }
         }
-        const hasPositiveAfterBlur =
-          (Number(epos1) || 0) > 0 ||
-          (Number(epos2) || 0) > 0 ||
-          (Number(epos3) || 0) > 0 ||
-          (Number(epos4) || 0) > 0 ||
-          (Number(val) || 0) > 0;
-        if (hasPositiveAfterBlur && !eposConfirmed) {
+        const v1 = slotIdx === 1 ? nextFormatted : epos1;
+        const v2 = slotIdx === 2 ? nextFormatted : epos2;
+        const v3 = slotIdx === 3 ? nextFormatted : epos3;
+        const v4 = slotIdx === 4 ? nextFormatted : epos4;
+        if (hasEnteredEposValue(v1, v2, v3, v4) && !eposConfirmed) {
           setEposConfirmed(true);
           setEposRailKey((k) => k + 1);
         }
@@ -1568,12 +2040,7 @@
             if (document.activeElement instanceof HTMLElement) {
               document.activeElement.blur();
             }
-            const hasAnyPositive =
-              (Number(epos1) || 0) > 0 ||
-              (Number(epos2) || 0) > 0 ||
-              (Number(epos3) || 0) > 0 ||
-              (Number(epos4) || 0) > 0;
-            if (hasAnyPositive) {
+            if (hasEnteredEposValue(epos1, epos2, epos3, epos4)) {
               setEposConfirmed(true);
               setEposRailKey((k) => k + 1);
             }
@@ -2090,6 +2557,7 @@
         }
         const subject = encodeURIComponent(buildFeedbackSubject());
         const body = encodeURIComponent(buildFeedbackBody());
+        setFeedbackText('');
         window.location.href = `mailto:nicolas-qa@hotmail.com?subject=${subject}&body=${body}`;
       };
 
@@ -2098,10 +2566,11 @@
         setEpos2('');
         setEpos3('');
         setEpos4('');
+        const scheduledForCurrent = rosterSchedule[entryDate];
         setRosterStatus('SALE');
-        setDetails('');
-        setSelectedSector1('');
-        setSelectedSector2('');
+        setDetails(scheduledForCurrent ? scheduledForCurrent.details || '2 Sectors' : '');
+        setSelectedSector1(scheduledForCurrent ? scheduledForCurrent.sector1 || '' : '');
+        setSelectedSector2(scheduledForCurrent ? scheduledForCurrent.sector2 || '' : '');
         setUprankerCmCapacity(false);
         setBonusDisruption(false);
         setBonusDayOff(false);
@@ -2109,6 +2578,7 @@
         setBonusNoneSelected(false);
         setEditingId(null);
         setConfirmedDateStr(null);
+        setSectorsConfirmed(false);
         setEposConfirmed(false);
         setCommissionActivated(false);
         setCrewCountSelection(null);
@@ -2154,11 +2624,14 @@
           setDateRailKey((k) => k + 1);
         }
 
+        setSectorsConfirmed(Boolean(nextDetails));
         if (nextDetails) {
           setSectorsRailKey((k) => k + 1);
         }
 
+        const isSaleEdit = !item.rosterStatus || item.rosterStatus === 'SALE';
         const hasEposValues =
+          isSaleEdit ||
           (Number(item.epos1) || 0) > 0 ||
           (Number(item.epos2) || 0) > 0 ||
           (Number(item.epos3) || 0) > 0 ||
@@ -2171,7 +2644,7 @@
         setCommissionActivated(true);
         setCommissionRailKey((k) => k + 1);
 
-        setEpos1(item.epos1 ? Number(item.epos1).toFixed(2) : '');
+        setEpos1(item.epos1 ? Number(item.epos1).toFixed(2) : isSaleEdit && Number(item.sales || 0) === 0 ? '0.00' : '');
         setEpos2(item.epos2 ? Number(item.epos2).toFixed(2) : '');
         setEpos3(item.epos3 ? Number(item.epos3).toFixed(2) : '');
         setEpos4(item.epos4 ? Number(item.epos4).toFixed(2) : '');
@@ -2446,8 +2919,9 @@
       }, [entryDate]);
 
       const isDateCardActive = Boolean(confirmedDateStr && confirmedDateStr === entryDate);
+      const [sectorsConfirmed, setSectorsConfirmed] = useState(false);
 
-      const isSectorsCardActive = useMemo(() => {
+      const isSectorsSelectionComplete = useMemo(() => {
         if (rosterStatus !== 'SALE' || !details || !selectedSector1) return false;
         if (details === '3 Sectors' || details === '4 Sectors') {
           return Boolean(selectedSector2);
@@ -2455,13 +2929,11 @@
         return true;
       }, [rosterStatus, details, selectedSector1, selectedSector2]);
 
+      const isSectorsCardActive = Boolean(sectorsConfirmed && isSectorsSelectionComplete);
+
       const isBonusesCardActive = Boolean(bonusDisruption || bonusDayOff || bonusNightStop || bonusNoneSelected);
       const isEposCardActive = Boolean(
-        eposConfirmed &&
-          ((Number(epos1) || 0) > 0 ||
-            (Number(epos2) || 0) > 0 ||
-            (Number(epos3) || 0) > 0 ||
-            (Number(epos4) || 0) > 0)
+        eposConfirmed && hasEnteredEposValue(epos1, epos2, epos3, epos4)
       );
       const isCommissionCardActive = Boolean(commissionActivated && crewCountSelection);
 
@@ -2718,7 +3190,11 @@
                     </span>
 
                     {!isCardOpen(2) && (
-                      <span className="text-[10px] font-mono text-white/85 truncate">
+                      <span
+                        className={`text-[10px] font-mono truncate ${
+                          unlockedStep < 2 ? 'text-white/60 font-normal' : 'text-white/85'
+                        }`}
+                      >
                         {unlockedStep < 2
                           ? 'Complete Step 1 first'
                           : isSectorsCardActive
@@ -2762,9 +3238,14 @@
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="sector-route-select-1"
-                            className="text-[9px] text-white/70 uppercase font-mono tracking-wider"
+                            className="text-[9px] text-white/70 uppercase font-mono tracking-wider flex items-center gap-1.5"
                           >
-                            Route / Distance Tier
+                            <span>Route / Distance Tier</span>
+                            {rosterSchedule[entryDate]?.legSummary && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/35 text-[#00E5FF] text-[8.5px] font-mono">
+                                {rosterSchedule[entryDate].legSummary}
+                              </span>
+                            )}
                           </label>
                           {(() => {
                             const secNum = details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
@@ -2908,13 +3389,33 @@
                           </div>
                         )}
 
-                        <div className="px-2.5 h-[32px] bg-white/5 rounded-lg border border-white/15 flex items-center justify-between">
-                          <span className="text-[9px] text-white/75 uppercase font-mono font-semibold">
-                            Sector Pay (Gross • {String(profileData.role || 'FA').toUpperCase()})
-                          </span>
-                          <span className="text-xs font-bold text-white text-glow-white font-numbers leading-none">
-                            {formatCurrency(sectorPayCalculated)}
-                          </span>
+                        <div className="flex items-center gap-2 h-[36px]">
+                          <div className="flex-1 h-full px-2.5 bg-white/5 rounded-lg border border-white/15 flex items-center justify-between min-w-0">
+                            <span className="text-[9px] text-white/75 uppercase font-mono font-semibold truncate mr-1.5">
+                              Sector Pay ({String(profileData.role || 'FA').toUpperCase()})
+                            </span>
+                            <span className="text-xs font-bold text-white text-glow-white font-numbers leading-none shrink-0">
+                              {formatCurrency(sectorPayCalculated)}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={!isSectorsSelectionComplete}
+                            onClick={() => {
+                              if (!isSectorsSelectionComplete) return;
+                              setSectorsConfirmed(true);
+                              setSectorsRailKey((k) => k + 1);
+                            }}
+                            className={`h-full px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 ${
+                              isSectorsCardActive
+                                ? 'bg-white/25 border-white text-white text-glow-white shadow-[0_0_14px_rgba(255,255,255,0.45)]'
+                                : 'bg-white/15 hover:bg-white/25 border-white/70 text-white shadow-[0_0_10px_rgba(255,255,255,0.22)]'
+                            }`}
+                          >
+                            <IconCheck size={12} />
+                            <span>OK</span>
+                          </button>
                         </div>
                       </div>
                     </>
@@ -2952,8 +3453,12 @@
                       />
                       3 • Bonuses &amp; Allowances
                     </span>
-                    {!isCardOpen(3) ? (
-                      <span className="text-[10px] font-mono text-amber-300/85 truncate">
+                    {!isCardOpen(3) && (
+                      <span
+                        className={`text-[10px] font-mono truncate ${
+                          unlockedStep < 3 ? 'text-white/60 font-normal' : 'text-amber-300/85'
+                        }`}
+                      >
                         {unlockedStep < 3
                           ? 'Complete Step 2 first'
                           : isBonusesCardActive
@@ -2961,10 +3466,6 @@
                             ? 'None (€0.00)'
                             : formatCurrency(bonusesCalculated)
                           : 'Tap to select'}
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-mono text-amber-300/70 uppercase">
-                        Untaxed Gross
                       </span>
                     )}
                   </div>
@@ -3094,7 +3595,13 @@
                     </span>
 
                     {!isCardOpen(4) ? (
-                      <span className="text-[10px] font-numbers font-bold text-[#00FF87] truncate">
+                      <span
+                        className={`text-[10px] truncate ${
+                          unlockedStep < 4
+                            ? 'font-mono font-normal text-white/60'
+                            : 'font-numbers font-bold text-[#00FF87]'
+                        }`}
+                      >
                         {unlockedStep < 4
                           ? 'Complete Step 3 first'
                           : isEposCardActive
@@ -3228,7 +3735,7 @@
                                   setEposRailKey((k) => k + 1);
                                 }
                               }}
-                              onBlur={formatDecimalOnBlur(box.setter)}
+                              onBlur={formatDecimalOnBlur(box.setter, box.idx)}
                               onKeyDown={(e) => handleEposKeyDown(e, box.next)}
                               placeholder="0.00"
                               className="w-full h-[36px] bg-[#030712]/50 border border-[#10B981]/40 focus:border-[#00FF87] disabled:opacity-35 rounded-lg px-2.5 outline-none text-sm font-bold input-glow-green font-numbers input-clean transition-all shadow-[0_0_8px_rgba(16,185,129,0.15)] focus:shadow-[0_0_12px_rgba(0,255,135,0.3)] flex items-center"
@@ -3299,7 +3806,11 @@
                     </span>
 
                     {!isCardOpen(5) ? (
-                      <span className="text-[10px] font-numbers font-bold text-[#FF6A00] truncate">
+                      <span
+                        className={`text-[10px] font-mono truncate ${
+                          unlockedStep < 5 ? 'text-white/60 font-normal' : 'text-[#FF6A00]/85'
+                        }`}
+                      >
                         {unlockedStep < 5
                           ? 'Complete Step 4 first'
                           : isCommissionCardActive
@@ -3307,94 +3818,45 @@
                           : 'Tap to select crew'}
                       </span>
                     ) : (
-                      <>
-                        <div
-                          role="group"
-                          aria-label="Crew count"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1"
+                      <div
+                        role="group"
+                        aria-label="Crew count"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1"
+                      >
+                        <button
+                          type="button"
+                          disabled={rosterStatus !== 'SALE'}
+                          onClick={() => {
+                            setCrewCountSelection('4');
+                            setCommissionActivated(true);
+                            setCommissionRailKey((k) => k + 1);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
+                            crewCountSelection === '4'
+                              ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
+                              : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
+                          }`}
                         >
-                          <button
-                            type="button"
-                            disabled={rosterStatus !== 'SALE'}
-                            onClick={() => {
-                              setCrewCountSelection('4');
-                              setCommissionActivated(true);
-                              setCommissionRailKey((k) => k + 1);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
-                              crewCountSelection === '4'
-                                ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
-                                : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
-                            }`}
-                          >
-                            4 Crew
-                          </button>
-                          <button
-                            type="button"
-                            disabled={rosterStatus !== 'SALE'}
-                            onClick={() => {
-                              setCrewCountSelection('5');
-                              setCommissionActivated(true);
-                              setCommissionRailKey((k) => k + 1);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
-                              crewCountSelection === '5'
-                                ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
-                                : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
-                            }`}
-                          >
-                            5 Crew
-                          </button>
-                        </div>
-
-                        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-                          {isEditingBijzonder ? (
-                            <div className="inline-flex items-center gap-1">
-                              <span className="text-[9px] font-mono text-[#FF6A00]/75 leading-none whitespace-nowrap">
-                                Bijzonder
-                              </span>
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                value={bijzonderPercent}
-                                onChange={(e) => {
-                                  setBijzonderPercent(sanitizeDecimalInput(e.target.value));
-                                  setCommissionActivated(true);
-                                  setCommissionRailKey((k) => k + 1);
-                                }}
-                                onBlur={(e) => {
-                                  const cleaned = sanitizeDecimalInput(e.target.value);
-                                  if (!cleaned) setBijzonderPercent('40.2');
-                                  setIsEditingBijzonder(false);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === 'Escape') {
-                                    if (!bijzonderPercent) setBijzonderPercent('40.2');
-                                    setIsEditingBijzonder(false);
-                                  }
-                                }}
-                                className="w-12 bg-[#030712] border border-[#FF6A00]/60 rounded px-1 py-0.5 text-[9px] font-numbers text-[#FF6A00] outline-none text-center leading-none input-clean"
-                                autoFocus
-                              />
-                              <span className="text-[9px] font-mono text-[#FF6A00]/75 leading-none">%</span>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsEditingBijzonder(true);
-                                setCommissionActivated(true);
-                                setCommissionRailKey((k) => k + 1);
-                              }}
-                              className="text-[9px] font-mono text-[#FF6A00]/85 hover:text-[#FF6A00] underline decoration-dotted underline-offset-2 transition-colors cursor-pointer leading-none whitespace-nowrap"
-                              title="Click to adjust Bijzonder %"
-                            >
-                              Bijzonder {bijzonderPercent || '40.2'}%
-                            </button>
-                          )}
-                        </div>
-                      </>
+                          4 Crew
+                        </button>
+                        <button
+                          type="button"
+                          disabled={rosterStatus !== 'SALE'}
+                          onClick={() => {
+                            setCrewCountSelection('5');
+                            setCommissionActivated(true);
+                            setCommissionRailKey((k) => k + 1);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
+                            crewCountSelection === '5'
+                              ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
+                              : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
+                          }`}
+                        >
+                          5 Crew
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -3480,9 +3942,13 @@
                       />
                       6 • Save Day
                     </span>
-                    <span className="text-[9px] font-mono text-purple-300/60 uppercase">
+                    <span
+                      className={`text-[10px] font-mono font-normal truncate ${
+                        unlockedStep < 2 ? 'text-white/60' : 'text-purple-300/60 uppercase'
+                      }`}
+                    >
                       {unlockedStep < 2
-                        ? 'Confirm Date first'
+                        ? 'Complete Step 1 first'
                         : unlockedStep < 6
                         ? 'Non-sale quick log'
                         : 'Ready to save'}
@@ -3491,6 +3957,7 @@
 
                   {unlockedStep >= 2 && (
                     <>
+                      {unlockedStep < 6 && (
                       <div className="relative z-20 grid grid-cols-4 gap-1.5 w-full h-[36px]">
                         {directNonSaleButtons.map((btn) => (
                           <button
@@ -3504,30 +3971,45 @@
                           </button>
                         ))}
                       </div>
-
-                      {unlockedStep >= 6 && (
-                        <button
-                          type="submit"
-                          disabled={isSubmitting || !canSaveEntry}
-                          className={`relative z-20 w-full h-[36px] border text-xs font-bold uppercase tracking-widest rounded-lg transition-all active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2 ${
-                            editingId
-                              ? 'bg-[#FF6A00]/20 hover:bg-[#FF6A00]/30 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_15px_rgba(255,106,0,0.25)]'
-                              : allCardsActivated
-                              ? 'bg-[#00FF87]/25 hover:bg-[#00FF87]/35 border-[#00FF87] text-[#00FF87] text-glow-green shadow-[0_0_20px_rgba(0,255,135,0.5)]'
-                              : 'bg-[#10B981]/15 hover:bg-[#10B981]/25 border-[#10B981]/50 hover:border-[#00FF87] text-[#10B981] hover:text-[#00FF87] shadow-[0_0_10px_rgba(16,185,129,0.05)] hover:shadow-[0_0_15px_rgba(0,255,135,0.25)]'
-                          }`}
-                        >
-                          {isSubmitting ? (
-                            'Processing...'
-                          ) : editingId ? (
-                            <>
-                              <IconCheck size={14} /> Update Day
-                            </>
-                          ) : (
-                            'Save Day'
-                          )}
-                        </button>
                       )}
+
+                      <div className="relative z-20 grid grid-cols-3 gap-2 w-full h-[36px]">
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={resetFormInputs}
+                          className="col-span-1 h-full border border-rose-400/35 hover:border-rose-300/70 bg-rose-950/45 hover:bg-rose-900/55 text-rose-300/90 hover:text-rose-200 text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg transition-all active:scale-[0.98] disabled:opacity-30 flex items-center justify-center gap-1 px-1.5"
+                        >
+                          <IconRotateCcw size={12} />
+                          <span>Start Over</span>
+                        </button>
+
+                        {unlockedStep >= 6 ? (
+                          <button
+                            type="submit"
+                            disabled={isSubmitting || !canSaveEntry}
+                            className={`col-span-2 h-full border text-xs font-bold uppercase tracking-widest rounded-lg transition-all active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-1.5 ${
+                              editingId
+                                ? 'bg-[#FF6A00]/20 hover:bg-[#FF6A00]/30 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_15px_rgba(255,106,0,0.25)]'
+                                : allCardsActivated
+                                ? 'bg-[#00FF87]/25 hover:bg-[#00FF87]/35 border-[#00FF87] text-[#00FF87] text-glow-green shadow-[0_0_20px_rgba(0,255,135,0.5)]'
+                                : 'bg-[#10B981]/15 hover:bg-[#10B981]/25 border-[#10B981]/50 hover:border-[#00FF87] text-[#10B981] hover:text-[#00FF87] shadow-[0_0_10px_rgba(16,185,129,0.05)] hover:shadow-[0_0_15px_rgba(0,255,135,0.25)]'
+                            }`}
+                          >
+                            {isSubmitting ? (
+                              '...'
+                            ) : editingId ? (
+                              <>
+                                <IconCheck size={13} /> Update
+                              </>
+                            ) : (
+                              'Save Day'
+                            )}
+                          </button>
+                        ) : (
+                          <div aria-hidden="true" className="col-span-2" />
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
@@ -3537,27 +4019,11 @@
                 className={`lg:col-span-8 flex flex-col gap-3 transition-opacity duration-200 ${activeMobilePage === 1 ? 'flex' : activeMobilePage >= 2 ? 'hidden' : 'hidden lg:flex'}`}
               >
                 <div className="flex items-center justify-between gap-2 mt-0.5 lg:mt-2 px-0.5 flex-wrap">
-                  <div
-                    data-no-page-swipe="true"
-                    className="w-[74px] h-[34px] shrink-0"
-                    title="Drag or scroll to change month"
-                  >
-                    <VerticalWheelSelector
-                      label="M/Y"
-                      fullLabel="Month"
-                      value={selectedMonthAbs}
-                      onChange={handleRecordsMonthWheelChange}
-                      min={monthWheelBounds.minAbs}
-                      max={monthWheelBounds.maxAbs}
-                      formatVal={formatMonthYearFromAbs}
-                      magnifierSide="right"
-                    />
-                  </div>
+                  <span className="text-[10px] font-mono uppercase text-[#00E5FF]/50">
+                    {stats.totalEntries} Sale Day{stats.totalEntries === 1 ? '' : 's'}
+                  </span>
 
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono uppercase text-[#00E5FF]/50">
-                      {stats.totalEntries} Sale Day{stats.totalEntries === 1 ? '' : 's'}
-                    </span>
+                  <div className="flex items-center gap-2 ml-auto">
                     <input
                       ref={csvInputRef}
                       type="file"
@@ -3596,11 +4062,33 @@
                     className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#00E5FF] shadow-[0_0_10px_#00E5FF] pointer-events-none"
                   />
 
-                  <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-                    <h2 className="text-xs uppercase tracking-widest text-[#00E5FF]/70 font-semibold flex items-center">
-                      <IconCalendar size={14} className="mr-2" /> Detailed Records
+                  <div className="grid grid-cols-3 items-center mb-2 gap-2">
+                    <h2 className="text-xs uppercase tracking-widest text-[#00E5FF]/70 font-semibold flex items-center justify-start">
+                      <IconCalendar size={14} className="mr-2 shrink-0" />
+                      <span className="truncate">Detailed Records</span>
                     </h2>
 
+                    <div className="flex items-center justify-center">
+                      <div
+                        data-no-page-swipe="true"
+                        className="w-[78px] h-[38px] shrink-0"
+                        title="Drag or scroll to change month"
+                      >
+                        <VerticalWheelSelector
+                          label="M/Y"
+                          fullLabel="Month"
+                          value={selectedMonthAbs}
+                          onChange={handleRecordsMonthWheelChange}
+                          min={monthWheelBounds.minAbs}
+                          max={monthWheelBounds.maxAbs}
+                          formatVal={formatMonthYearFromAbs}
+                          magnifierSide="left"
+                          showArrows={true}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end min-w-0">
                     {deletedToast && selectedMonthRecords.length === 0 ? (
                       <div className="flex items-center gap-2.5 bg-[#030712]/90 border border-[#00E5FF]/40 px-3 py-1 rounded-lg shadow-[0_0_16px_rgba(0,229,255,0.2)]">
                         <span className="text-[11px] font-mono text-[#00E5FF]/90">
@@ -3620,11 +4108,12 @@
                       </div>
                     ) : (
                       selectedMonthRecords.length > 0 && (
-                        <span className="text-[10px] font-mono text-[#00E5FF]/40 uppercase">
-                          Tap row to edit
+                        <span className="text-[10px] font-mono text-[#00E5FF]/40 uppercase truncate">
+                          Tap row to edit a duty
                         </span>
                       )
                     )}
+                    </div>
                   </div>
 
                   <div
@@ -3920,7 +4409,7 @@
                     />
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-mono uppercase tracking-widest text-[#00E5FF] font-semibold">
-                        3 • Crew Profile
+                        Crew Profile
                       </span>
                       {!isProfileLocked ? (
                         <button
@@ -3959,29 +4448,51 @@
                               if (profileSavedNotice) setProfileSavedNotice('');
                             }}
                             placeholder="Enter 6-digit Crew ID"
-                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm font-bold font-numbers text-[#00E5FF] outline-none input-clean"
+                            className="h-[34px] bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 text-sm font-bold font-numbers text-[#00E5FF] outline-none input-clean"
                           />
                         </div>
 
-                        <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 flex flex-col gap-1">
-                          <label
-                            htmlFor="profile-first-name"
-                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
-                          >
-                            First Name <span className="text-[#FF6A00]">*</span>
-                          </label>
-                          <input
-                            id="profile-first-name"
-                            type="text"
-                            required
-                            value={profileData.firstName}
-                            onChange={(e) => {
-                              setProfileData((prev) => ({ ...prev, firstName: e.target.value }));
-                              if (profileSavedNotice) setProfileSavedNotice('');
-                            }}
-                            placeholder="Or your nickname in the base =)"
-                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
-                          />
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 grid grid-cols-2 gap-2.5">
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <label
+                              htmlFor="profile-first-name"
+                              className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold truncate"
+                            >
+                              First Name <span className="text-[#FF6A00]">*</span>
+                            </label>
+                            <input
+                              id="profile-first-name"
+                              type="text"
+                              required
+                              value={profileData.firstName}
+                              onChange={(e) => {
+                                setProfileData((prev) => ({ ...prev, firstName: e.target.value }));
+                                if (profileSavedNotice) setProfileSavedNotice('');
+                              }}
+                              placeholder="First name / nickname"
+                              className="w-full h-[34px] bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 text-sm text-white outline-none"
+                            />
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <label
+                              htmlFor="profile-last-name"
+                              className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold truncate"
+                            >
+                              Last Name <span className="text-gray-400">(Optional)</span>
+                            </label>
+                            <input
+                              id="profile-last-name"
+                              type="text"
+                              value={profileData.lastName}
+                              onChange={(e) => {
+                                setProfileData((prev) => ({ ...prev, lastName: e.target.value }));
+                                if (profileSavedNotice) setProfileSavedNotice('');
+                              }}
+                              placeholder="Optional"
+                              className="w-full h-[34px] bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 text-sm text-white outline-none"
+                            />
+                          </div>
                         </div>
 
                         <div className="bg-[#030712]/50 border border-[#00E5FF]/25 rounded-lg p-3 flex flex-col gap-1">
@@ -3999,7 +4510,7 @@
                               setProfileData((prev) => ({ ...prev, role: e.target.value }));
                               if (profileSavedNotice) setProfileSavedNotice('');
                             }}
-                            className="bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                            className="w-full h-[34px] bg-[#0F172A] border border-[#00E5FF]/35 focus:border-[#00E5FF] rounded-md px-2.5 text-sm text-white outline-none"
                           >
                             <option value="" disabled className="bg-[#0F172A] text-gray-400">
                               Select Role
@@ -4012,28 +4523,35 @@
 
                         <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
                           <label
-                            htmlFor="profile-last-name"
-                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                            htmlFor="profile-bijzonder-percent"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
                           >
-                            Last Name <span className="text-gray-400">(Optional)</span>
+                            Bijzonder % <span className="text-gray-400">(Optional)</span>
                           </label>
-                          <input
-                            id="profile-last-name"
-                            type="text"
-                            value={profileData.lastName}
-                            onChange={(e) => {
-                              setProfileData((prev) => ({ ...prev, lastName: e.target.value }));
-                              if (profileSavedNotice) setProfileSavedNotice('');
-                            }}
-                            placeholder="Optional"
-                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
-                          />
+                          <div className="relative flex items-center h-[34px] bg-[#0F172A] border border-[#00E5FF]/20 focus-within:border-[#00E5FF] rounded-md px-2.5">
+                            <input
+                              id="profile-bijzonder-percent"
+                              type="text"
+                              inputMode="decimal"
+                              value={profileData.bijzonderPercent}
+                              onChange={(e) => {
+                                const cleaned = sanitizeDecimalInput(e.target.value);
+                                setProfileData((prev) => ({ ...prev, bijzonderPercent: cleaned }));
+                                if (profileSavedNotice) setProfileSavedNotice('');
+                              }}
+                              placeholder="on the top right of your payslip"
+                              className="w-full bg-transparent text-sm text-white outline-none input-clean pr-4"
+                            />
+                            {String(profileData.bijzonderPercent || '').trim() !== '' && (
+                              <span className="text-sm text-white select-none pointer-events-none ml-1">%</span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
                           <label
                             htmlFor="profile-base-code"
-                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
                           >
                             Base - 3 Letter Code <span className="text-gray-400">(Optional)</span>
                           </label>
@@ -4048,14 +4566,14 @@
                               if (profileSavedNotice) setProfileSavedNotice('');
                             }}
                             placeholder="Your Base"
-                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm font-normal tracking-widest text-white outline-none"
+                            className="h-[34px] bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 text-sm font-normal tracking-widest text-white outline-none"
                           />
                         </div>
 
-                        <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1 sm:col-span-2">
+                        <div className="bg-[#030712]/50 border border-[#00E5FF]/15 rounded-lg p-3 flex flex-col gap-1">
                           <label
                             htmlFor="profile-email"
-                            className="text-[10px] text-[#00E5FF]/65 uppercase tracking-wider"
+                            className="text-[10px] text-[#00E5FF] uppercase tracking-wider font-semibold"
                           >
                             Email <span className="text-gray-400">(Optional)</span>
                           </label>
@@ -4068,7 +4586,7 @@
                               if (profileSavedNotice) setProfileSavedNotice('');
                             }}
                             placeholder="crew@example.com"
-                            className="bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 py-1.5 text-sm text-white outline-none"
+                            className="h-[34px] bg-[#0F172A] border border-[#00E5FF]/20 focus:border-[#00E5FF] rounded-md px-2.5 text-sm text-white outline-none"
                           />
                         </div>
                       </div>
@@ -4094,6 +4612,69 @@
                         </span>
                       </div>
                     </form>
+                  </div>
+
+                  {/* MONTHLY ROSTER PDF IMPORT */}
+                  <div className="panel-bg rounded-xl p-4 relative overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#00FF87] shadow-[0_0_10px_#00FF87] pointer-events-none"
+                    />
+                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                      <span className="text-xs font-mono uppercase tracking-widest text-[#00FF87] font-semibold flex items-center gap-2">
+                        <IconCalendar size={14} className="text-[#00FF87]" />
+                        <span>Monthly Roster PDF</span>
+                      </span>
+
+                      <span className="text-[10px] font-mono uppercase text-[#00E5FF]/65">
+                        {Object.keys(rosterSchedule).length} Flying Day
+                        {Object.keys(rosterSchedule).length === 1 ? '' : 's'} Stored
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] font-mono text-gray-300/85 leading-relaxed mb-3">
+                      Import your monthly roster PDF to automatically pre-populate the number of sectors and routes in the Sectors card whenever you scroll through dates.
+                    </p>
+
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {rosterImportStatus && (
+                          <span className="text-[10px] font-mono uppercase text-[#00FF87] font-semibold">
+                            {rosterImportStatus}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap ml-auto">
+                        {Object.keys(rosterSchedule).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleClearRosterSchedule}
+                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-red-400 text-[10px] font-mono uppercase tracking-wider transition-all active:scale-95"
+                          >
+                            <IconTrash size={12} />
+                            <span>Clear Roster</span>
+                          </button>
+                        )}
+
+                        <input
+                          ref={rosterPdfInputRef}
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          onChange={handleImportRosterPdf}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          disabled={isImportingRoster}
+                          onClick={() => rosterPdfInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00FF87]/15 hover:bg-[#00FF87]/25 border border-[#00FF87]/60 text-[#00FF87] text-[10px] font-mono font-bold uppercase tracking-widest transition-all active:scale-95 disabled:opacity-45"
+                        >
+                          <IconUpload size={13} className={isImportingRoster ? 'animate-pulse' : ''} />
+                          <span>{isImportingRoster ? 'Importing PDF...' : 'Import Roster PDF'}</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -4321,7 +4902,7 @@
                     </div>
                     <textarea
                       id="feedback-message-input"
-                      rows={4}
+                      rows={8}
                       value={feedbackText}
                       onChange={(e) => setFeedbackText(e.target.value)}
                       placeholder="Write your feedback here..."
@@ -4338,7 +4919,7 @@
                       onClick={handleCopyFeedbackDraft}
                       className="px-3 py-1.5 rounded-lg bg-[#00E5FF]/15 hover:bg-[#00E5FF]/25 border border-[#00E5FF]/40 text-[#00E5FF] text-[10px] font-bold uppercase tracking-wider transition-all"
                     >
-                      {feedbackCopied ? 'Copied!' : 'Copy Draft'}
+                      {feedbackCopied ? 'Copied!' : 'Copy Text'}
                     </button>
 
                     <button
