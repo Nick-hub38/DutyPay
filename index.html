@@ -579,12 +579,85 @@
       'Ultra Long': { label: 'UL', range: '≥1901 nm', multiplier: 3.0 }
     };
 
-    const AMS_SECTOR_ROUTES = [
+    const RAW_AMS_SECTOR_ROUTES = [
+      { code: 'SEN', name: 'London Southend', nm: 157, tier: 'Short' },
+      { code: 'STN', name: 'London Stansted', nm: 169, tier: 'Short' },
+      { code: 'LTN', name: 'London Luton', nm: 191, tier: 'Short' },
+      { code: 'LGW', name: 'London Gatwick', nm: 197, tier: 'Short' },
+      { code: 'BHX', name: 'Birmingham', nm: 239, tier: 'Short' },
+      { code: 'SOU', name: 'Southampton', nm: 242, tier: 'Short' },
+      { code: 'MAN', name: 'Manchester', nm: 263, tier: 'Short' },
+      { code: 'NCL', name: 'Newcastle', nm: 282, tier: 'Short' },
+      { code: 'LPL', name: 'Liverpool', nm: 283, tier: 'Short' },
+      { code: 'BRS', name: 'Bristol', nm: 283, tier: 'Short' },
+      { code: 'BSL', name: 'Basel-Mulhouse', nm: 302, tier: 'Short' },
+      { code: 'BER', name: 'Berlin Brandenburg', nm: 320, tier: 'Short' },
+      { code: 'CPH', name: 'Copenhagen', nm: 342, tier: 'Short' },
+      { code: 'EDI', name: 'Edinburgh', nm: 360, tier: 'Short' },
+      { code: 'GVA', name: 'Geneva', nm: 368, tier: 'Short' },
+      { code: 'PRG', name: 'Prague', nm: 381, tier: 'Short' },
+      { code: 'GLA', name: 'Glasgow', nm: 388, tier: 'Short' },
+      { code: 'INN', name: 'Innsbruck', nm: 396, tier: 'Short' },
+      { code: 'BFS', name: 'Belfast International', nm: 416, tier: 'Medium' },
+      { code: 'SZG', name: 'Salzburg', nm: 417, tier: 'Medium' },
+      { code: 'MXP', name: 'Milan Malpensa', nm: 430, tier: 'Medium' },
+      { code: 'BGY', name: 'Milan Bergamo', nm: 443, tier: 'Medium' },
+      { code: 'LIN', name: 'Milan Linate', nm: 449, tier: 'Medium' },
+      { code: 'VRN', name: 'Verona', nm: 480, tier: 'Medium' },
+      { code: 'VCE', name: 'Venice Marco Polo', nm: 506, tier: 'Medium' },
+      { code: 'VIE', name: 'Vienna', nm: 518, tier: 'Medium' },
+      { code: 'LJU', name: 'Ljubljana', nm: 526, tier: 'Medium' },
+      { code: 'NCE', name: 'Nice', nm: 529, tier: 'Medium' },
+      { code: 'PUY', name: 'Pula', nm: 574, tier: 'Medium' },
+      { code: 'KRK', name: 'Kraków', nm: 580, tier: 'Medium' },
+      { code: 'BUD', name: 'Budapest', nm: 631, tier: 'Medium' },
+      { code: 'ZAD', name: 'Zadar', nm: 649, tier: 'Medium' },
+      { code: 'FCO', name: 'Rome Fiumicino', nm: 700, tier: 'Medium' },
+      { code: 'SPU', name: 'Split', nm: 700, tier: 'Medium' },
+      { code: 'OLB', name: 'Olbia', nm: 712, tier: 'Medium' },
+      { code: 'PMI', name: 'Palma de Mallorca', nm: 771, tier: 'Medium' },
+      { code: 'NAP', name: 'Naples', nm: 789, tier: 'Medium' },
+      { code: 'DBV', name: 'Dubrovnik', nm: 799, tier: 'Medium' },
+      { code: 'VLC', name: 'Valencia', nm: 800, tier: 'Medium' },
+      { code: 'TIV', name: 'Tivat', nm: 819, tier: 'Medium' },
+      { code: 'IBZ', name: 'Ibiza', nm: 819, tier: 'Medium' },
+      { code: 'ALC', name: 'Alicante', nm: 871, tier: 'Medium' },
+      { code: 'PMO', name: 'Palermo', nm: 917, tier: 'Medium' },
+      { code: 'CFU', name: 'Corfu', nm: 987, tier: 'Medium' },
+      { code: 'CTA', name: 'Catania', nm: 991, tier: 'Medium' },
+      { code: 'LIS', name: 'Lisbon', nm: 997, tier: 'Medium' },
+      { code: 'SVQ', name: 'Seville', nm: 1000, tier: 'Medium' },
+      { code: 'AGP', name: 'Málaga', nm: 1017, tier: 'Long' },
+      { code: 'SKG', name: 'Thessaloniki', nm: 1029, tier: 'Long' },
+      { code: 'RVN', name: 'Rovaniemi', nm: 1059, tier: 'Long' },
+      { code: 'FAO', name: 'Faro', nm: 1064, tier: 'Long' },
+      { code: 'MLA', name: 'Malta', nm: 1072, tier: 'Long' },
+      { code: 'TOS', name: 'Tromsø', nm: 1115, tier: 'Long' },
+      { code: 'CHQ', name: 'Chania', nm: 1302, tier: 'Long' },
+      { code: 'RAK', name: 'Marrakech', nm: 1363, tier: 'Long' },
+      { code: 'RHO', name: 'Rhodes', nm: 1372, tier: 'Long' },
+      { code: 'FNC', name: 'Madeira / Funchal', nm: 1503, tier: 'Extra Long' },
+      { code: 'LCA', name: 'Larnaca', nm: 1615, tier: 'Extra Long' },
+      { code: 'ACE', name: 'Lanzarote', nm: 1623, tier: 'Extra Long' },
+      { code: 'FUE', name: 'Fuerteventura', nm: 1656, tier: 'Extra Long' },
+      { code: 'LPA', name: 'Gran Canaria', nm: 1719, tier: 'Extra Long' },
+      { code: 'TFS', name: 'Tenerife South', nm: 1741, tier: 'Extra Long' },
+      { code: 'TLV', name: 'Tel Aviv', nm: 1788, tier: 'Extra Long' },
+      { code: 'SSH', name: 'Sharm El Sheikh', nm: 1969, tier: 'Ultra Long' },
+      { code: 'HRG', name: 'Hurghada', nm: 1992, tier: 'Ultra Long' },
+      { code: 'SID', name: 'Sal, Cape Verde', nm: 2506, tier: 'Ultra Long' },
       { code: 'SHORT', tier: 'Short', isTierPreset: true },
       { code: 'MEDIUM', tier: 'Medium', isTierPreset: true },
       { code: 'LONG', tier: 'Long', isTierPreset: true },
       { code: 'EXTRA', tier: 'Extra Long', isTierPreset: true },
       { code: 'ULTRA', tier: 'Ultra Long', isTierPreset: true }
+    ];
+
+    const AMS_SECTOR_ROUTES = [
+      ...RAW_AMS_SECTOR_ROUTES.filter((r) => !r.isTierPreset).sort((a, b) =>
+        a.code.localeCompare(b.code)
+      ),
+      ...RAW_AMS_SECTOR_ROUTES.filter((r) => r.isTierPreset)
     ];
 
     const getNominalRateForRole = (role) => {
@@ -637,11 +710,11 @@
       FRA: 'Short', DUS: 'Short', CGN: 'Short', HAM: 'Short', HAJ: 'Short', BRE: 'Short',
       STR: 'Short', MUC: 'Short', NUE: 'Short', BER: 'Short', LEJ: 'Short', DRS: 'Short',
       ZRH: 'Short', BSL: 'Short', GVA: 'Short', BLL: 'Short', CPH: 'Short', AAR: 'Short',
-      EDI: 'Medium', GLA: 'Medium', ABZ: 'Medium', INV: 'Medium', BFS: 'Medium', BHD: 'Medium',
+      EDI: 'Short', GLA: 'Short', ABZ: 'Medium', INV: 'Medium', BFS: 'Medium', BHD: 'Medium',
       DUB: 'Medium', ORK: 'Medium', SNN: 'Medium', NOC: 'Medium',
       OSL: 'Medium', BGO: 'Medium', SVG: 'Medium', TRD: 'Medium', GOT: 'Medium', ARN: 'Medium',
       MMX: 'Medium', NYO: 'Medium',
-      PRG: 'Medium', VIE: 'Medium', SZG: 'Medium', INN: 'Medium', GRZ: 'Medium',
+      PRG: 'Short', VIE: 'Medium', SZG: 'Medium', INN: 'Short', GRZ: 'Medium',
       WAW: 'Medium', KRK: 'Medium', GDN: 'Medium', WRO: 'Medium', KTW: 'Medium', POZ: 'Medium',
       BUD: 'Medium', ZAG: 'Medium', SPU: 'Medium', DBV: 'Medium', PUY: 'Medium', LJU: 'Medium',
       BEG: 'Medium',
@@ -654,9 +727,9 @@
       BCN: 'Medium', GRO: 'Medium', REU: 'Medium', VLC: 'Medium', ALC: 'Medium', PMI: 'Medium',
       IBZ: 'Medium', MAH: 'Medium', MAD: 'Medium', BIO: 'Medium', SDR: 'Medium', OVD: 'Medium',
       SCQ: 'Medium', VGO: 'Medium', ZAZ: 'Medium',
-      AGP: 'Long', SVQ: 'Long', XRY: 'Long', GRX: 'Long', LEI: 'Long', RMU: 'Long',
-      LIS: 'Long', OPO: 'Long', FAO: 'Long',
-      ATH: 'Long', SKG: 'Long', CFU: 'Long', ZTH: 'Long', EFL: 'Long', PVK: 'Long',
+      AGP: 'Long', SVQ: 'Medium', XRY: 'Long', GRX: 'Long', LEI: 'Long', RMU: 'Long',
+      LIS: 'Medium', OPO: 'Long', FAO: 'Long',
+      ATH: 'Long', SKG: 'Long', CFU: 'Medium', ZTH: 'Long', EFL: 'Long', PVK: 'Long',
       JMK: 'Long', JTR: 'Long', HER: 'Long', CHQ: 'Long', RHO: 'Long', KGS: 'Long',
       OTP: 'Long', SOF: 'Long', VAR: 'Long', BOJ: 'Long', TIA: 'Long', SKP: 'Long',
       HEL: 'Long', TLL: 'Long', RIX: 'Long', VNO: 'Long', TMP: 'Long', TKU: 'Long',
@@ -668,7 +741,7 @@
       LCA: 'Extra Long', PFO: 'Extra Long', AYT: 'Extra Long', DLM: 'Extra Long',
       BJV: 'Extra Long', ADB: 'Extra Long', IST: 'Extra Long', SAW: 'Extra Long',
       TLV: 'Extra Long', AMM: 'Extra Long',
-      TOS: 'Extra Long', RVN: 'Extra Long', KTT: 'Extra Long', IVL: 'Extra Long',
+      TOS: 'Long', RVN: 'Long', KTT: 'Extra Long', IVL: 'Extra Long',
       HRG: 'Ultra Long', SSH: 'Ultra Long', RMF: 'Ultra Long', CAI: 'Ultra Long',
       SID: 'Ultra Long', BVC: 'Ultra Long', RAI: 'Ultra Long',
       DXB: 'Ultra Long', AUH: 'Ultra Long', DOH: 'Ultra Long',
@@ -1526,6 +1599,7 @@
       const [bonusDayOff, setBonusDayOff] = useState(false);
       const [bonusNightStop, setBonusNightStop] = useState(false);
       const [bonusNoneSelected, setBonusNoneSelected] = useState(false);
+      const [bonusesConfirmed, setBonusesConfirmed] = useState(false);
       const [bonusesRailKey, setBonusesRailKey] = useState(0);
 
       const [isScanning, setIsScanning] = useState(false);
@@ -1542,6 +1616,7 @@
       const [eposConfirmed, setEposConfirmed] = useState(false);
       const [eposRailKey, setEposRailKey] = useState(0);
       const [commissionActivated, setCommissionActivated] = useState(false);
+      const [commissionConfirmed, setCommissionConfirmed] = useState(false);
       const [commissionRailKey, setCommissionRailKey] = useState(0);
 
       const [activeMobilePage, setActiveMobilePage] = useState(0);
@@ -1973,8 +2048,7 @@
         const v2 = slotIdx === 2 ? nextFormatted : epos2;
         const v3 = slotIdx === 3 ? nextFormatted : epos3;
         const v4 = slotIdx === 4 ? nextFormatted : epos4;
-        if (hasEnteredEposValue(v1, v2, v3, v4) && !eposConfirmed) {
-          setEposConfirmed(true);
+        if (hasEnteredEposValue(v1, v2, v3, v4)) {
           setEposRailKey((k) => k + 1);
         }
       };
@@ -2179,7 +2253,6 @@
         if (!pendingScanPreview) return;
         applyScannedAmounts(pendingScanPreview.amounts, pendingScanPreview.mode, scanTargetSlot);
         setPendingScanPreview(null);
-        setEposConfirmed(true);
         setEposRailKey((k) => k + 1);
         setTimeout(() => setScanStatus(''), 3500);
       };
@@ -2576,11 +2649,13 @@
         setBonusDayOff(false);
         setBonusNightStop(false);
         setBonusNoneSelected(false);
+        setBonusesConfirmed(false);
         setEditingId(null);
         setConfirmedDateStr(null);
         setSectorsConfirmed(false);
         setEposConfirmed(false);
         setCommissionActivated(false);
+        setCommissionConfirmed(false);
         setCrewCountSelection(null);
         prevUnlockStepRef.current = 1;
         setCollapsedCards({ 1: false, 2: true, 3: true, 4: true, 5: true, 6: true });
@@ -2607,7 +2682,11 @@
         setBonusDayOff(Boolean(item.bonusDayOff));
         setBonusNightStop(Boolean(item.bonusNightStop));
         setBonusNoneSelected(Boolean(item.bonusNoneSelected));
-        if (item.bonusDisruption || item.bonusDayOff || item.bonusNightStop || item.bonusNoneSelected) {
+        const hasBonusState = Boolean(
+          item.bonusDisruption || item.bonusDayOff || item.bonusNightStop || item.bonusNoneSelected
+        );
+        setBonusesConfirmed(hasBonusState);
+        if (hasBonusState) {
           setBonusesRailKey((k) => k + 1);
         }
         setCrewCountSelection(item.cc5OnBoard ? '5' : '4');
@@ -2642,6 +2721,7 @@
         }
 
         setCommissionActivated(true);
+        setCommissionConfirmed(true);
         setCommissionRailKey((k) => k + 1);
 
         setEpos1(item.epos1 ? Number(item.epos1).toFixed(2) : isSaleEdit && Number(item.sales || 0) === 0 ? '0.00' : '');
@@ -2931,11 +3011,13 @@
 
       const isSectorsCardActive = Boolean(sectorsConfirmed && isSectorsSelectionComplete);
 
-      const isBonusesCardActive = Boolean(bonusDisruption || bonusDayOff || bonusNightStop || bonusNoneSelected);
-      const isEposCardActive = Boolean(
-        eposConfirmed && hasEnteredEposValue(epos1, epos2, epos3, epos4)
-      );
-      const isCommissionCardActive = Boolean(commissionActivated && crewCountSelection);
+      const hasBonusSelection = Boolean(bonusDisruption || bonusDayOff || bonusNightStop || bonusNoneSelected);
+      const isBonusesCardActive = Boolean(bonusesConfirmed && hasBonusSelection);
+
+      const hasEposInput = hasEnteredEposValue(epos1, epos2, epos3, epos4);
+      const isEposCardActive = Boolean(eposConfirmed && hasEposInput);
+
+      const isCommissionCardActive = Boolean(commissionActivated && commissionConfirmed && crewCountSelection);
 
       const unlockedStep = useMemo(() => {
         if (editingId) return 6;
@@ -2959,9 +3041,10 @@
         if (unlockedStep > prev) {
           setCollapsedCards((curr) => {
             const next = { ...curr };
-            for (let step = prev + 1; step <= unlockedStep; step++) {
-              next[step] = false;
+            for (let step = 1; step < unlockedStep; step++) {
+              next[step] = true;
             }
+            next[unlockedStep] = false;
             return next;
           });
         } else if (unlockedStep < prev) {
@@ -2970,6 +3053,7 @@
             for (let step = unlockedStep + 1; step <= 6; step++) {
               next[step] = true;
             }
+            next[unlockedStep] = false;
             return next;
           });
         }
@@ -3247,39 +3331,6 @@
                               </span>
                             )}
                           </label>
-                          {(() => {
-                            const secNum = details === '1 Sector' ? 1 : details === '3 Sectors' ? 3 : details === '4 Sectors' ? 4 : 2;
-                            const r1Count = secNum === 1 ? 1 : 2;
-                            const r2Count = secNum <= 2 ? 0 : secNum === 3 ? 1 : 2;
-                            const isUprankerCm =
-                              String(profileData.role || '').toUpperCase() === 'UPRANKER' && uprankerCmCapacity;
-                            const m1 = getSectorMeta(selectedSector1, profileData.role, isUprankerCm);
-                            const m2 =
-                              r2Count > 0 ? getSectorMeta(selectedSector2, profileData.role, isUprankerCm) : null;
-                            const parts = [];
-                            if (m1)
-                              parts.push(
-                                r1Count > 1
-                                  ? `${r1Count}x ${m1.displayCode} (${m1.tier})`
-                                  : `${m1.displayCode} (${m1.tier})`
-                              );
-                            if (m2)
-                              parts.push(
-                                r2Count > 1
-                                  ? `${r2Count}x ${m2.displayCode} (${m2.tier})`
-                                  : `${m2.displayCode} (${m2.tier})`
-                              );
-                            const totalVal =
-                              Math.round(
-                                ((m1 ? m1.tierValue * r1Count : 0) + (m2 ? m2.tierValue * r2Count : 0)) * 100
-                              ) / 100;
-                            if (parts.length === 0) return null;
-                            return (
-                              <span className="text-[9px] font-mono text-[#00E5FF] font-semibold">
-                                {parts.join(' + ')} • {formatCurrency(totalVal)}
-                              </span>
-                            );
-                          })()}
                         </div>
                         <div className="grid grid-cols-2 gap-2 h-[36px]">
                           <select
@@ -3309,7 +3360,7 @@
                               const shortTier = cfg?.label || route.tier;
                               const prefix = route.isTierPreset
                                 ? `${shortTier} (${cfg?.range})`
-                                : `${route.code} — ${shortTier} (${cfg?.range})`;
+                                : `${route.code} (${shortTier})`;
                               return (
                                 <option
                                   key={`r1-${route.code}`}
@@ -3355,7 +3406,7 @@
                               const shortTier = cfg?.label || route.tier;
                               const prefix = route.isTierPreset
                                 ? `${shortTier} (${cfg?.range})`
-                                : `${route.code} — ${shortTier} (${cfg?.range})`;
+                                : `${route.code} (${shortTier})`;
                               return (
                                 <option
                                   key={`r2-${route.code}`}
@@ -3390,10 +3441,45 @@
                         )}
 
                         <div className="flex items-center gap-2 h-[36px]">
-                          <div className="flex-1 h-full px-2.5 bg-white/5 rounded-lg border border-white/15 flex items-center justify-between min-w-0">
-                            <span className="text-[9px] text-white/75 uppercase font-mono font-semibold truncate mr-1.5">
-                              Sector Pay ({String(profileData.role || 'FA').toUpperCase()})
-                            </span>
+                          <div className="flex-1 h-full px-2.5 bg-white/5 rounded-lg border border-white/15 flex items-center justify-between gap-2 min-w-0">
+                            {(() => {
+                              const normalizedRole = String(profileData.role || 'FA').toUpperCase();
+                              const displayRole =
+                                normalizedRole === 'CM'
+                                  ? 'CM'
+                                  : normalizedRole === 'UPRANKER'
+                                  ? uprankerCmCapacity
+                                    ? 'CM'
+                                    : 'FA'
+                                  : 'FA';
+                              const secNum =
+                                details === '1 Sector'
+                                  ? 1
+                                  : details === '3 Sectors'
+                                  ? 3
+                                  : details === '4 Sectors'
+                                  ? 4
+                                  : 2;
+                              const r1Count = secNum === 1 ? 1 : 2;
+                              const r2Count = secNum <= 2 ? 0 : secNum === 3 ? 1 : 2;
+                              const m1 = getSectorMeta(selectedSector1, profileData.role, uprankerCmCapacity);
+                              const m2 =
+                                r2Count > 0
+                                  ? getSectorMeta(selectedSector2, profileData.role, uprankerCmCapacity)
+                                  : null;
+                              const routeParts = [];
+                              if (m1) routeParts.push(`${r1Count}x ${m1.displayCode}`);
+                              if (m2) routeParts.push(`${r2Count}x ${m2.displayCode}`);
+                              const summaryText =
+                                routeParts.length > 0
+                                  ? `${routeParts.join(' + ')} (${displayRole})`
+                                  : `Sector pay (${displayRole})`;
+                              return (
+                                <span className="text-[9.5px] font-mono text-[#00E5FF] text-glow-blue font-semibold truncate">
+                                  {summaryText}
+                                </span>
+                              );
+                            })()}
                             <span className="text-xs font-bold text-white text-glow-white font-numbers leading-none shrink-0">
                               {formatCurrency(sectorPayCalculated)}
                             </span>
@@ -3552,13 +3638,33 @@
                         </button>
                       </div>
 
-                      <div className="relative z-20 px-2.5 h-[32px] bg-amber-400/10 rounded-lg border border-amber-400/30 flex items-center justify-between">
-                        <span className="text-[9px] text-amber-300/85 uppercase font-mono font-semibold">
-                          Bonuses &amp; Allowances (Gross)
-                        </span>
-                        <span className="text-xs font-bold text-amber-300 font-numbers leading-none">
-                          {formatCurrency(bonusesCalculated)}
-                        </span>
+                      <div className="relative z-20 flex items-center gap-2 h-[36px]">
+                        <div className="flex-1 h-full px-2.5 bg-amber-400/10 rounded-lg border border-amber-400/30 flex items-center justify-between gap-2 min-w-0">
+                          <span className="text-[9px] text-amber-300/85 uppercase font-mono font-semibold truncate">
+                            Bonuses &amp; Allowances (Gross)
+                          </span>
+                          <span className="text-xs font-bold text-amber-300 font-numbers leading-none shrink-0">
+                            {formatCurrency(bonusesCalculated)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!hasBonusSelection}
+                          onClick={() => {
+                            if (!hasBonusSelection) return;
+                            setBonusesConfirmed(true);
+                            setBonusesRailKey((k) => k + 1);
+                          }}
+                          className={`h-full px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 ${
+                            isBonusesCardActive
+                              ? 'bg-amber-400/25 border-amber-400 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.45)]'
+                              : 'bg-amber-400/15 hover:bg-amber-400/25 border-amber-400/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.22)]'
+                          }`}
+                        >
+                          <IconCheck size={12} />
+                          <span>OK</span>
+                        </button>
                       </div>
                     </>
                   )}
@@ -3763,13 +3869,33 @@
                         ))}
                       </div>
 
-                      <div className="relative z-20 px-3 h-[36px] bg-[#10B981]/10 rounded-lg border border-[#10B981]/30 flex items-center justify-between">
-                        <span className="text-[10px] text-[#00FF87]/85 uppercase font-mono font-semibold">
-                          Total Sales
-                        </span>
-                        <span className="text-lg font-bold text-[#00FF87] text-glow-green font-numbers leading-none">
-                          {formatCurrency(totalSalesCalculated)}
-                        </span>
+                      <div className="relative z-20 flex items-center gap-2 h-[36px]">
+                        <div className="flex-1 h-full px-3 bg-[#10B981]/10 rounded-lg border border-[#10B981]/30 flex items-center justify-between gap-2 min-w-0">
+                          <span className="text-[10px] text-[#00FF87]/85 uppercase font-mono font-semibold truncate">
+                            Total Sales
+                          </span>
+                          <span className="text-base font-bold text-[#00FF87] text-glow-green font-numbers leading-none shrink-0">
+                            {formatCurrency(totalSalesCalculated)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!hasEposInput}
+                          onClick={() => {
+                            if (!hasEposInput) return;
+                            setEposConfirmed(true);
+                            setEposRailKey((k) => k + 1);
+                          }}
+                          className={`h-full px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 ${
+                            isEposCardActive
+                              ? 'bg-[#00FF87]/25 border-[#00FF87] text-[#00FF87] text-glow-green shadow-[0_0_14px_rgba(0,255,135,0.45)]'
+                              : 'bg-[#00FF87]/15 hover:bg-[#00FF87]/25 border-[#00FF87]/70 text-[#00FF87] shadow-[0_0_10px_rgba(0,255,135,0.22)]'
+                          }`}
+                        >
+                          <IconCheck size={12} />
+                          <span>OK</span>
+                        </button>
                       </div>
                     </>
                   )}
@@ -3777,7 +3903,7 @@
 
                 {/* CARD 5: COMMISSION */}
                 <div
-                  style={isCommissionCardActive && crewCountSelection ? { backgroundColor: '#060B18' } : undefined}
+                  style={isCommissionCardActive ? { backgroundColor: '#060B18' } : undefined}
                   className={`panel-bg rounded-xl px-3 py-2.5 relative overflow-hidden flex flex-col gap-2 transition-all duration-300 ${
                     unlockedStep < 5 ? 'opacity-40 grayscale pointer-events-none select-none' : ''
                   }`}
@@ -3793,19 +3919,21 @@
 
                   <div
                     onClick={() => toggleCardCollapse(5)}
-                    className={`relative z-20 flex items-center justify-between gap-1.5 flex-wrap ${
+                    className={`relative z-20 flex items-center justify-between gap-2 ${
                       unlockedStep >= 5 ? 'cursor-pointer' : ''
                     } select-none`}
                   >
-                    <span className="text-[10px] text-[#FF6A00]/85 uppercase font-mono font-semibold tracking-wider flex items-center shrink-0">
+                    <span className="text-[10px] text-[#FF6A00]/90 uppercase font-mono font-semibold tracking-widest flex items-center shrink-0">
                       <IconChevronRight
                         size={12}
-                        className={`mr-0.5 transition-transform duration-200 ${isCardOpen(5) ? 'rotate-90' : ''}`}
+                        className={`mr-1 text-[#FF6A00] transition-transform duration-200 ${
+                          isCardOpen(5) ? 'rotate-90' : ''
+                        }`}
                       />
                       5 • Commission
                     </span>
 
-                    {!isCardOpen(5) ? (
+                    {!isCardOpen(5) && (
                       <span
                         className={`text-[10px] font-mono truncate ${
                           unlockedStep < 5 ? 'text-white/60 font-normal' : 'text-[#FF6A00]/85'
@@ -3815,14 +3943,17 @@
                           ? 'Complete Step 4 first'
                           : isCommissionCardActive
                           ? `${crewCountSelection} Crew • Net ${formatCurrency(currentNet)}`
-                          : 'Tap to select crew'}
+                          : 'Tap to configure'}
                       </span>
-                    ) : (
+                    )}
+                  </div>
+
+                  {isCardOpen(5) && (
+                    <>
                       <div
                         role="group"
                         aria-label="Crew count"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1"
+                        className="relative z-20 grid grid-cols-2 gap-2 h-[36px]"
                       >
                         <button
                           type="button"
@@ -3832,10 +3963,10 @@
                             setCommissionActivated(true);
                             setCommissionRailKey((k) => k + 1);
                           }}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
+                          className={`h-full rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 flex items-center justify-center ${
                             crewCountSelection === '4'
                               ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
-                              : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
+                              : 'bg-[#030712]/55 border-[#FF6A00]/30 text-[#FF6A00]/75 hover:border-[#FF6A00]/70 hover:text-[#FF6A00]'
                           }`}
                         >
                           4 Crew
@@ -3848,70 +3979,89 @@
                             setCommissionActivated(true);
                             setCommissionRailKey((k) => k + 1);
                           }}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 ${
+                          className={`h-full rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 flex items-center justify-center ${
                             crewCountSelection === '5'
                               ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
-                              : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
+                              : 'bg-[#030712]/55 border-[#FF6A00]/30 text-[#FF6A00]/75 hover:border-[#FF6A00]/70 hover:text-[#FF6A00]'
                           }`}
                         >
                           5 Crew
                         </button>
                       </div>
-                    )}
-                  </div>
-
-                  {isCardOpen(5) && (
-                    <div
-                      className={`relative z-20 grid grid-cols-2 gap-2 h-[36px] transition-opacity duration-200 ${
-                        !crewCountSelection ? 'opacity-35 grayscale pointer-events-none' : 'opacity-100'
-                      }`}
-                    >
-                      <div
-                        className={`h-full px-2.5 rounded-lg border flex items-center justify-between gap-1.5 ${
-                          crewCountSelection
-                            ? 'bg-[#00E5FF]/10 border-[#00E5FF]/40'
-                            : 'bg-[#030712]/60 border-white/15'
-                        }`}
-                      >
-                        <span
-                          className={`text-[10px] font-mono uppercase font-semibold whitespace-nowrap ${
-                            crewCountSelection ? 'text-[#38F2FF]' : 'text-gray-400'
-                          }`}
-                        >
-                          Gross ({grossRatePercent}%)
-                        </span>
-                        <span
-                          className={`text-xs font-bold font-numbers leading-none whitespace-nowrap ${
-                            crewCountSelection ? 'text-[#38F2FF] text-glow-blue' : 'text-gray-400'
-                          }`}
-                        >
-                          {crewCountSelection ? formatCurrency(currentGross) : '—'}
-                        </span>
-                      </div>
 
                       <div
-                        className={`h-full px-2.5 rounded-lg border flex items-center justify-between gap-1.5 ${
-                          crewCountSelection
-                            ? 'bg-[#FF6A00]/10 border-[#FF6A00]/30'
-                            : 'bg-[#030712]/60 border-white/15'
+                        className={`relative z-20 flex items-center gap-2 h-[36px] transition-opacity duration-200 ${
+                          !crewCountSelection ? 'opacity-45' : 'opacity-100'
                         }`}
                       >
-                        <span
-                          className={`text-[10px] font-mono uppercase font-semibold whitespace-nowrap ${
-                            crewCountSelection ? 'text-[#FB923C]' : 'text-gray-400'
+                        <div className="flex-1 h-full grid grid-cols-2 gap-1.5 min-w-0">
+                          <div
+                            className={`h-full px-2 rounded-lg border flex items-center justify-between gap-1 min-w-0 ${
+                              crewCountSelection
+                                ? 'bg-[#00E5FF]/10 border-[#00E5FF]/40'
+                                : 'bg-[#030712]/60 border-white/15'
+                            }`}
+                          >
+                            <span
+                              className={`text-[9px] font-mono uppercase font-semibold truncate ${
+                                crewCountSelection ? 'text-[#38F2FF]' : 'text-gray-400'
+                              }`}
+                            >
+                              Gross ({grossRatePercent}%)
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold font-numbers leading-none shrink-0 ${
+                                crewCountSelection ? 'text-[#38F2FF] text-glow-blue' : 'text-gray-400'
+                              }`}
+                            >
+                              {crewCountSelection ? formatCurrency(currentGross) : '—'}
+                            </span>
+                          </div>
+
+                          <div
+                            className={`h-full px-2 rounded-lg border flex items-center justify-between gap-1 min-w-0 ${
+                              crewCountSelection
+                                ? 'bg-[#FF6A00]/10 border-[#FF6A00]/35'
+                                : 'bg-[#030712]/60 border-white/15'
+                            }`}
+                          >
+                            <span
+                              className={`text-[9px] font-mono uppercase font-semibold truncate ${
+                                crewCountSelection ? 'text-[#FB923C]' : 'text-gray-400'
+                              }`}
+                            >
+                              Net ({currentRatePercent.toFixed(1)}%)
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold font-numbers leading-none shrink-0 ${
+                                crewCountSelection ? 'text-[#FB923C] text-glow-orange' : 'text-gray-400'
+                              }`}
+                            >
+                              {crewCountSelection ? formatCurrency(currentNet) : '—'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!crewCountSelection}
+                          onClick={() => {
+                            if (!crewCountSelection) return;
+                            setCommissionActivated(true);
+                            setCommissionConfirmed(true);
+                            setCommissionRailKey((k) => k + 1);
+                          }}
+                          className={`h-full px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest border transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 ${
+                            isCommissionCardActive
+                              ? 'bg-[#FF6A00]/25 border-[#FF6A00] text-[#FF6A00] text-glow-orange shadow-[0_0_14px_rgba(255,106,0,0.45)]'
+                              : 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 border-[#FF6A00]/70 text-[#FF6A00] shadow-[0_0_10px_rgba(255,106,0,0.22)]'
                           }`}
                         >
-                          Net ({currentRatePercent.toFixed(2)}%)
-                        </span>
-                        <span
-                          className={`text-xs font-bold font-numbers leading-none whitespace-nowrap ${
-                            crewCountSelection ? 'text-[#FB923C]' : 'text-gray-400'
-                          }`}
-                        >
-                          {crewCountSelection ? formatCurrency(currentNet) : '—'}
-                        </span>
+                          <IconCheck size={12} />
+                          <span>OK</span>
+                        </button>
                       </div>
-                    </div>
+                    </>
                   )}
                 </div>
 
@@ -4109,7 +4259,7 @@
                     ) : (
                       selectedMonthRecords.length > 0 && (
                         <span className="text-[10px] font-mono text-[#00E5FF]/40 uppercase truncate">
-                          Tap row to edit a duty
+                          Tap duty to edit
                         </span>
                       )
                     )}
@@ -5015,8 +5165,10 @@
                     title="Profile"
                     className={`py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
                       activeMobilePage === 2
-                        ? 'bg-purple-500/25 border-purple-400 text-purple-200 shadow-[0_0_12px_rgba(192,132,252,0.35)]'
-                        : 'bg-[#030712]/65 border-purple-400/30 hover:border-purple-300 text-purple-300/80 hover:text-white'
+                        ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.3)]'
+                        : isProfileLocked
+                        ? 'bg-[#FF6A00]/20 border-[#FF6A00] text-[#FF6A00] shadow-[0_0_12px_rgba(255,106,0,0.45)] animate-pulse'
+                        : 'bg-[#030712]/65 border-[#00E5FF]/20 text-[#00E5FF]/70 hover:border-[#00E5FF]/60 hover:text-[#00E5FF]'
                     }`}
                   >
                     <IconUserProfile size={18} />
@@ -5029,22 +5181,12 @@
       );
     }
 
-    const rootEl = document.getElementById('root');
-    const root = ReactDOM.createRoot(rootEl);
+    const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(
       <PreviewErrorBoundary>
         <CommissionTrackerApp />
       </PreviewErrorBoundary>
     );
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
-          console.error('Service Worker registration failed:', err);
-        });
-      });
-    }
   </script>
 </body>
 </html>
